@@ -119,7 +119,14 @@ class DataTransformer:
         self.alerter.minority_class_check(df)
 
         # Step 6: Features
-        df["n_diagnoses"]        = df[DIAG_COLS].sum(axis=1)
+        # n_non_dr_diagnoses replaces the former n_diagnoses (methodology-v2
+        # Phase 2 fix): n_diagnoses summed diabetic_retinopathy alongside the
+        # other DIAG_COLS while DR_binary (below) is derived from DR_ICDR —
+        # a diagnosis-count feature that partly counts the target is target
+        # leakage. See docs/audit/current_methodology_audit.md Sec 3.3 and
+        # docs/methodology/patient_unit_definition.md.
+        non_dr_diag_cols          = [c for c in DIAG_COLS if c != "diabetic_retinopathy"]
+        df["n_non_dr_diagnoses"]  = df[non_dr_diag_cols].sum(axis=1)
         df["DR_binary"]          = (df["DR_ICDR"]>0).astype(int)
         df["patient_age_scaled"] = df["patient_age_imputed"].clip(0,100)/100.0
         df["age_band"]           = pd.cut(df["patient_age_imputed"],
@@ -128,14 +135,25 @@ class DataTransformer:
         logger.info(f"Step 6: DR_binary positive rate={df['DR_binary'].mean():.3f}")
 
         # Step 7: De-identify — preserve lineage columns
+        # patient_id_hash is RETAINED and renamed to patient_group_id
+        # (methodology-v2 Phase 2 fix): BRSET has multiple images per
+        # patient, and dropping every patient identifier made patient-level
+        # fold assignment impossible downstream (audit Sec 3.2). It is a
+        # one-way hash (src/security/security.py EncryptionManager.hash_
+        # identifier) and must be used ONLY for grouping/deduplication/fold
+        # assignment — never as a model feature. See
+        # brset_dp_pipeline/data/feature_provenance.py assert_no_leakage()
+        # and docs/methodology/patient_unit_definition.md.
         keep_lineage = ["source_row_id","pipeline_run_id","row_hash"]
-        drop = [c for c in ["patient_id_hash","nationality","patient_age_enc",
+        drop = [c for c in ["nationality","patient_age_enc",
                             "comorbidities_enc","diabetes_time_y_enc","insuline_enc",
                             "patient_age","comorbidities","diabetes_time_y","insuline",
                             "patient_sex","diabetes","optic_disc","camera"]
                 if c in df.columns]
         df_clean = df.drop(columns=drop, errors="ignore")
-        logger.info(f"Step 7: dropped {len(drop)} PII columns | lineage preserved")
+        if "patient_id_hash" in df_clean.columns:
+            df_clean = df_clean.rename(columns={"patient_id_hash": "patient_group_id"})
+        logger.info(f"Step 7: dropped {len(drop)} PII columns | patient_group_id retained (grouping-only) | lineage preserved")
 
         # Step 8: Sensitivity
         conn_t = sqlite3.connect(TRANSFORMED_DB_PATH)
