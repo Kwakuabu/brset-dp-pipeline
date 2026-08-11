@@ -56,9 +56,27 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   (synthetic fixture with known repeated patient IDs); grouping
   identifier provably excluded from every feature matrix and exported
   model; record/patient count logging test.
-- **Status:** PLANNED (Phase 2). Phase 1 added a regression test
-  demonstrating that the current transformed schema has no patient
-  grouping column at all.
+- **Status:** DONE (synthetic-validated). `src/transform/
+  transformer.py` Step 7 now retains the one-way patient hash, renamed
+  `patient_group_id` (HMAC-SHA256 with a project secret salt via
+  `brset_dp_pipeline/data/patient_group_id.py` — stronger than the
+  legacy unsalted hash, documented in
+  `docs/methodology/patient_unit_definition.md` Sec 2).
+  `brset_dp_pipeline/evaluation/patient_overlap.py` provides the hard
+  abort check (`validate_no_patient_overlap`,
+  `assert_one_row_per_patient`); `feature_provenance.assert_no_leakage`
+  enforces exclusion from feature matrices. Tests:
+  `tests/unit/test_patient_group_id.py`,
+  `tests/unit/test_patient_overlap.py`,
+  `tests/unit/test_patient_table_aggregation.py`
+  (`test_output_is_one_row_per_patient`). Smoke-validated (not a
+  claimed result) against the real local `data/labels_brset.csv`
+  shape: 16,266 images, 8,524 unique patients, records/patient
+  min/median/max = 1/2/4, matching the count in
+  `docs/methodology/patient_unit_definition.md` Sec 1. **Not yet
+  wired into an actual train/test fold generator** — that integration,
+  including exercising `validate_no_patient_overlap` against a real
+  fold split, is Phase 3.
 
 ## C. Target leakage via `n_diagnoses`
 
@@ -77,8 +95,35 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 - **Tests required:** automated leakage test that fails the build if
   any forbidden target-derived column enters the feature matrix for
   the DR-prediction task.
-- **Status:** PLANNED (Phase 2). Phase 1 added a regression test
-  demonstrating the leakage path using synthetic `DIAG_COLS` data.
+- **Status:** DONE (synthetic-validated). `transformer.py` Step 6 now
+  computes `n_non_dr_diagnoses` (excludes `diabetic_retinopathy` from
+  the sum entirely, not subtracted after the fact).
+  `configs/feature_provenance.csv` +
+  `brset_dp_pipeline/data/feature_provenance.py` implement the
+  machine-readable registry (`load_registry`,
+  `get_primary_feature_columns`, `get_feature_set`,
+  `get_forbidden_columns`, `assert_no_leakage` /
+  `LeakageError`) with all required fields (source column,
+  transformation, time-of-availability, clinically-available flag,
+  leakage assessment, status, reason) for every column ever considered
+  as a DR-prediction feature, including the three named sensitivity
+  feature sets (`demographic_clinical_history`,
+  `image_quality_anatomical`, `combined_leakage_free`). Automated
+  leakage tests in `tests/unit/test_feature_provenance_leakage.py`
+  parametrically assert `assert_no_leakage` raises for every forbidden
+  column (`DR_SDRG`, `DR_ICDR`, `diabetic_retinopathy`, `n_diagnoses`,
+  `patient_group_id`, `patient_sex_binary`, `diabetes_int`,
+  `DR_binary_patient`, `exam_eye`) and passes for the clean primary
+  feature set; `tests/unit/test_patient_table_aggregation.py` includes
+  a hand-computed case proving `diabetic_retinopathy` never
+  contributes to `n_non_dr_diagnoses`. Smoke-validated end-to-end
+  against real local data: `assert_no_leakage` passes on the real
+  14-column primary feature matrix built from
+  `data/labels_brset.csv`. **Documented, not silently resolved,
+  residual caveat:** `n_non_dr_diagnoses` is established via the same
+  clinical grading session as the DR target (concurrent- rather than
+  prior-diagnosis information) — see
+  `docs/methodology/patient_unit_definition.md` Sec 3.4.
 
 ## D. No formal end-to-end differential privacy
 
@@ -331,7 +376,7 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 | Phase | Status | Notes |
 |---|---|---|
 | 1 — Audit and preservation | **DONE** | This document + audit doc created; `methodology-v2` branched from `fd0268b`; legacy outputs moved to `outputs/legacy_pre_methodology_v2/` with notice; package/test scaffold created; 4 regression tests added on synthetic data (see `tests/unit/test_phase1_known_issues.py`) reproducing issues A, B, C, D2. |
-| 2 — Patient-level dataset & leakage controls | PLANNED | Not started. |
+| 2 — Patient-level dataset & leakage controls | **DONE** | `patient_group_id` retained through `transformer.py` (salted, grouping-only, enforced by `assert_no_leakage`); one-row-per-patient table builder (`brset_dp_pipeline/data/patient_table.py`) with documented aggregation rules (`docs/methodology/patient_unit_definition.md`); `n_diagnoses` -> `n_non_dr_diagnoses` leakage fix; machine-readable feature provenance registry (`configs/feature_provenance.csv`); hard patient-overlap check (`brset_dp_pipeline/evaluation/patient_overlap.py`); legacy `dp_engine.py`/`dp_engine_v2.py`/`experiment_e.py`/`experiment_e_full.py` marked with LEGACY banners. 27 new tests, all passing; full suite 50/50. Smoke-validated (not a claimed result) against real local data (8,524 patients, leakage-free 14-feature matrix passes `assert_no_leakage`). Not yet wired into a fold generator (Phase 3). |
 | 3 — Correct evaluation foundation | PLANNED | Not started. |
 | 4 — Formal DP track | PLANNED | Not started. Highest technical risk — flagged above. |
 | 5 — Perturbation robustness track | PLANNED | Not started. |

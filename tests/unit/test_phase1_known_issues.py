@@ -7,10 +7,12 @@ Phase 2+ correction.
 
 All fixtures here are synthetic. No BRSET data is loaded.
 
-These tests are EXPECTED TO PASS against the current (buggy) code, because
-they assert that the bug is present. Each will be replaced by a positive
-test of the corrected behaviour in the phase that fixes the corresponding
-issue (see docs/audit/remediation_plan.md, "Tests required" per item).
+Most tests here are EXPECTED TO PASS against the current (buggy) code,
+because they assert that the bug is present, and are replaced by a
+positive test of the corrected behaviour in the phase that fixes the
+corresponding issue (see docs/audit/remediation_plan.md, "Tests
+required" per item). The Problem B tests below were updated in place
+once Phase 2 shipped the fix they were tracking.
 """
 import shutil
 import sys
@@ -118,24 +120,39 @@ def test_feature_cols_excludes_dr_sdrg_but_not_n_diagnoses():
 
 # ─────────────────────────────────────────────────────────────────────────
 # Problem B: no patient-level grouping key survives into modelling
+# FIXED in Phase 2 (src/transform/transformer.py Step 7 now retains
+# patient_id_hash, renamed to patient_group_id). These two tests are
+# updated to assert the corrected behaviour rather than the original
+# bug -- see tests/unit/test_patient_table_aggregation.py and
+# tests/unit/test_feature_provenance_leakage.py for the full Phase 2
+# regression coverage of this fix.
 # ─────────────────────────────────────────────────────────────────────────
 
-def test_patient_id_hash_dropped_before_analytics():
-    """src/transform/transformer.py Step 7 drops patient_id_hash along
-    with other PII columns before the dataframe reaches
-    brset_transformed/brset_analytics. Confirmed by reading the drop
-    list construction directly out of the module source (no BRSET data
-    required — this only inspects code, not patient records)."""
+def test_patient_group_id_retained_and_renamed_in_transformer():
+    """src/transform/transformer.py Step 7 (Phase 2 fix) retains the
+    one-way patient hash and renames it patient_group_id, rather than
+    dropping it as the original implementation did."""
     transformer_src = (REPO_ROOT / "src" / "transform" / "transformer.py").read_text()
-    assert '"patient_id_hash"' in transformer_src
-    # it is dropped, not retained under a grouping-only alias
-    assert "patient_group_id" not in transformer_src
+    assert '"patient_id_hash"' not in _drop_list_literal(transformer_src)
+    assert "patient_group_id" in transformer_src
+    assert 'rename(columns={"patient_id_hash": "patient_group_id"})' in transformer_src
 
 
-def test_dp_engine_v2_has_no_grouping_identifier():
-    """FEATURE_COLS / TARGET_COLS in the legacy engine contain no
-    patient-grouping identifier, confirming no code path can currently
-    perform patient-level fold assignment."""
+def _drop_list_literal(source: str) -> str:
+    start = source.index("drop = [")
+    end = source.index("]", start)
+    return source[start:end]
+
+
+def test_dp_engine_v2_legacy_has_no_grouping_identifier():
+    """The FROZEN LEGACY engine's FEATURE_COLS/TARGET_COLS still contain
+    no patient-grouping identifier (it was never updated post-Phase 2,
+    by design -- see the LEGACY banner at the top of
+    src/dp/dp_engine_v2.py). The corrected pipeline's leakage-free
+    feature set is validated separately in
+    tests/unit/test_feature_provenance_leakage.py, which asserts
+    patient_group_id is present in the registry but excluded from every
+    feature matrix."""
     from src.dp.dp_engine_v2 import FEATURE_COLS, TARGET_COLS
 
     all_cols = set(FEATURE_COLS) | set(TARGET_COLS)
