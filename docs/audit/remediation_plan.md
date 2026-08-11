@@ -135,9 +135,11 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 ## D. No formal end-to-end differential privacy
 
 - **Affected files:** `src/dp/dp_engine_v2.py` (`inject_dp_noise`,
-  `evaluate_with_dp`); new: `brset_dp_pipeline/privacy/dpsgd.py`,
+  `evaluate_with_dp`); new: `brset_dp_pipeline/privacy/models_torch.py`,
+  `brset_dp_pipeline/privacy/dpsgd_runner.py`,
   `brset_dp_pipeline/privacy/bounds.py`,
-  `configs/privacy_track1.yaml`
+  `configs/privacy_track1.yaml`, `configs/feature_bounds.yaml`,
+  `requirements-privacy.txt`
 - **Scientific consequence:** the pipeline's central claim — "this is
   differentially private machine learning" — is not supported. There
   is a confirmed per-feature seed-reuse bug, an undocumented/unbounded
@@ -157,11 +159,43 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   achieved epsilon test; independent-noise-stream test (different
   seeds ⇒ different noised outputs, same seed ⇒ reproducible);
   reproducibility-under-same-seed test.
-- **Status:** PLANNED (Phase 4). This is the largest single piece of
-  remaining work and carries real risk: if Opacus cannot support a
-  required model/config on this data within a reasonable engineering
-  budget, the plan is to **stop and document the limitation** (per your
-  instruction) rather than weaken the DP definition silently.
+- **Status:** DONE (synthetic-validated). No engineering blocker was
+  hit — Opacus 1.5.4 / torch 2.11.0 were already present in this
+  environment and pinned in `requirements-privacy.txt`. Implemented:
+  `brset_dp_pipeline/privacy/models_torch.py` (linear + one-hidden-
+  layer MLP, no BatchNorm, `ModuleValidator`-clean), `privacy/
+  bounds.py` (fixed training-fold-independent min-max scaling from
+  `configs/feature_bounds.yaml`, replacing `StandardScaler` for this
+  track specifically — see item below on why), `privacy/
+  dpsgd_runner.py` (`run_outer_cv_dp` / `run_outer_cv_nonprivate`,
+  reusing the exact same `Fold` objects as every other track).
+  `compute_delta(n) = 1/(10n)`, computed per fold, always `< 1/n`.
+  `achieved_epsilon` read from `privacy_engine.get_epsilon(delta)`
+  after training, not assumed — 10 integration tests validate this
+  directly, including `abs(achieved_epsilon - target_epsilon) < 0.5`
+  for both architectures, `achieved_epsilon` provably identical across
+  noise seeds for the same config (a property of the mechanism, not
+  the draw), different seeds provably giving different predictions,
+  and exact reproducibility under the same seed. No manual RDP/zCDP
+  re-derivation exists in Track 1 (item I is satisfied for this track
+  by not re-implementing accountant math at all, only by correctly
+  invoking Opacus's own accountant). Full documentation:
+  `docs/methodology/privacy_threat_model.md` (privacy unit,
+  neighbouring-datasets definition, delta policy, accountant,
+  multi-seed semantics, explicit no-recommended-epsilon statement,
+  model-release/composition limitations, `secure_mode=False`
+  limitation). 17 new tests; full suite 92/92. Smoke-validated (not a
+  claimed result) end-to-end against real local data: 4,519-patient
+  training fold, `achieved_epsilon=1.993` for `target_epsilon=2.0`,
+  `delta=0.0000221` matching `1/(10·4519)` exactly. **New open item
+  surfaced by that smoke test, not yet resolved:** `patient_table.py`
+  performs no imputation, and ~34% of real patients (8,524 → 5,649)
+  have at least one missing value among the 14 primary features
+  (`optic_disc_int` after `'bv'`→NaN recoding is the likely largest
+  contributor) — Phase 8 needs an explicit, documented missing-data
+  strategy before a real-data run, not silent row-dropping. Track 1
+  does not release trained model weights as artifacts (Sec 8 of the
+  threat model doc) — only OOF predictions and privacy metadata.
 
 ## D2. Perturbation-robustness track mislabeled as DP, RNG seed-reuse
 
@@ -331,7 +365,23 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   rigorous and does not materially aid interpretation.
 - **Tests required:** reference-value tests against a published
   source; overflow-safety test.
-- **Status:** PLANNED (Phase 4, alongside the formal accountant work).
+- **Status:** DONE for Track 1's scope. Track 1
+  (`brset_dp_pipeline/privacy/dpsgd_runner.py`) uses Opacus's RDP
+  accountant directly via `privacy_engine.get_epsilon(delta)` and
+  contains no manual RDP/zCDP formula anywhere — the "verify equations
+  against authoritative sources" requirement is satisfied by not
+  re-deriving the math at all, only by correctly invoking a verified
+  library (validated indirectly by the achieved-vs-target-epsilon
+  integration tests). `docs/methodology/privacy_threat_model.md` Sec 5
+  states this explicitly and contrasts it with the frozen-legacy
+  `dp_engine_v2.py` functions, which remain unvalidated and are never
+  called by Track 1. The legacy `pure_dp_to_rdp`/`rdp_to_dp`/
+  `epsilon_to_zcdp` functions themselves are untouched (frozen legacy,
+  per the LEGACY banner added to that file in Phase 2) — per the
+  "remove if it cannot be made rigorous" option, they are not carried
+  forward into any corrected output or manuscript claim, which
+  resolves this item's scientific consequence without requiring a
+  code deletion.
 
 ## J. Confidence intervals / uncertainty reporting
 
@@ -420,7 +470,7 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 | 1 — Audit and preservation | **DONE** | This document + audit doc created; `methodology-v2` branched from `fd0268b`; legacy outputs moved to `outputs/legacy_pre_methodology_v2/` with notice; package/test scaffold created; 4 regression tests added on synthetic data (see `tests/unit/test_phase1_known_issues.py`) reproducing issues A, B, C, D2. |
 | 2 — Patient-level dataset & leakage controls | **DONE** | `patient_group_id` retained through `transformer.py` (salted, grouping-only, enforced by `assert_no_leakage`); one-row-per-patient table builder (`brset_dp_pipeline/data/patient_table.py`) with documented aggregation rules (`docs/methodology/patient_unit_definition.md`); `n_diagnoses` -> `n_non_dr_diagnoses` leakage fix; machine-readable feature provenance registry (`configs/feature_provenance.csv`); hard patient-overlap check (`brset_dp_pipeline/evaluation/patient_overlap.py`); legacy `dp_engine.py`/`dp_engine_v2.py`/`experiment_e.py`/`experiment_e_full.py` marked with LEGACY banners. 27 new tests, all passing; full suite 50/50. Smoke-validated (not a claimed result) against real local data (8,524 patients, leakage-free 14-feature matrix passes `assert_no_leakage`). Not yet wired into a fold generator (Phase 3). |
 | 3 — Correct evaluation foundation | **DONE** | Persisted/versioned patient-level outer folds (`evaluation/folds.py`, `StratifiedGroupKFold`, independent per-repeat seeds); train-only preprocessing (`evaluation/preprocessing.py`); shared one-model-per-fold harness (`evaluation/oof_runner.py`) with expected-exception-only handling, per-fold logging, and hard abort on zero valid folds; run provenance + deterministic run ID + full run-artifact persistence (`evaluation/provenance.py`, `config/run_config.py`, `evaluation/run_io.py`). 25 new tests; full suite 75/75. Mechanically proves the Problem A shared-model precondition (not yet the fairness metrics themselves — Phase 6). |
-| 4 — Formal DP track | PLANNED | Not started. Highest technical risk — flagged above. |
+| 4 — Formal DP track | **DONE** | Opacus DP-SGD (pinned `opacus==1.5.4`/`torch==2.11.0`) for linear + MLP architectures, fixed training-fold-independent bounds, per-fold delta rule, achieved-epsilon read from Opacus's own RDP accountant (no manual re-derivation), multiple independent noise seeds, non-private comparator. 17 new tests; full suite 92/92. `docs/methodology/privacy_threat_model.md` covers privacy unit, neighbouring-datasets definition, composition/model-release limitations, and explicitly forbids any "recommended epsilon" from this layer. Smoke-validated (not claimed) on real data (4,519-patient fold, achieved ε=1.993 for target 2.0). Surfaced a new open item: ~34% of real patients have a missing primary-feature value with no imputation strategy yet — flagged for Phase 8, not silently dropped without documentation. |
 | 5 — Perturbation robustness track | PLANNED | Not started. |
 | 6 — Fairness and statistics | PLANNED | Not started. |
 | 7 — Reporting and repository presentation | PLANNED | Not started. |
