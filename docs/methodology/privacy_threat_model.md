@@ -190,3 +190,95 @@ dpsgd_runner.py`) stores: `config_id`, `fold_id`, `architecture`,
 `noise_seed`, `target_epsilon`, `achieved_epsilon`, `delta`,
 `noise_multiplier`, `max_grad_norm`, `sampling_rate`, `epochs`,
 `n_steps`, `accountant`, `n_train`, `n_test`.
+
+## 11. Track 2 — Calibrated Input-Perturbation Robustness
+
+**Track 2 is not Track 1, and its results must never be combined with
+a Track 1 privacy conclusion.** It is implemented in
+`brset_dp_pipeline/privacy/perturbation.py` and
+`perturbation_runner.py`, and is the corrected, relabeled successor to
+the legacy `src/dp/dp_engine_v2.inject_dp_noise` (frozen legacy — audit
+Sec 3.4). Throughout this repository it is called **"calibrated
+input-perturbation robustness,"** never "DP-trained model," per the
+task instruction: *"Rename it throughout as 'calibrated
+input-perturbation robustness' unless a complete formal local-DP proof
+is supplied."* **No such proof is supplied here.**
+
+### 11.1 What was actually fixed vs. what remains unresolved
+
+Three concrete defects in the legacy mechanism are fixed:
+
+1. **Sensitivity.** The legacy code assigned `sensitivity=1.0` to
+   features standardized by a non-privately-fit `StandardScaler`
+   (unbounded, arbitrary variance) — an unjustified assumption; the
+   *true* sensitivity of an unbounded standardized feature is
+   undefined/unbounded, so the claimed guarantee was false. Track 2
+   scales every feature to `[0,1]` using the **same fixed,
+   training-fold-independent bounds as Track 1**
+   (`configs/feature_bounds.yaml`, `brset_dp_pipeline/privacy/
+   bounds.py`), so `sensitivity=1.0` is now the actual declared range
+   a single record can move a feature value, not a default applied to
+   data with no declared range.
+2. **RNG seed reuse.** The legacy code reconstructed each feature's
+   noise mechanism with the *same* fixed `random_state` inside a
+   per-feature loop — a confirmed bug (`tests/unit/
+   test_phase1_known_issues.py::
+   test_inject_dp_noise_reuses_seed_across_features`). Track 2 derives
+   an independent seed per `(fold, architecture, target_epsilon,
+   mechanism, feature, replicate)` via `derive_child_seed()` (a
+   deterministic hash of the master seed and that exact key tuple —
+   see `perturbation.py`), so no two features ever share a noise draw.
+3. **Composition.** The legacy code correctly split epsilon across
+   features under basic composition (`per_feature_epsilon = epsilon /
+   n_features`) but passed the **full** `delta` to *every one* of the
+   `n_features` independent Gaussian mechanisms — the effective
+   composed delta for the released feature vector was therefore
+   `n_features × delta`, never reported. Track 2 also splits `delta`
+   evenly (`per_feature_delta = delta / n_features`), so under basic
+   composition the released vector's total `(epsilon, delta)` equals
+   the requested `(target_epsilon, target_delta)` by construction, and
+   both the per-feature and composed totals are recorded in every
+   `perturbation_records` row.
+
+**Numerical safety note:** the Gaussian mechanism uses diffprivlib's
+`GaussianAnalytic` (exact analytic calibration, valid for any
+`epsilon > 0`), not the classic `Gaussian` mechanism, which raises for
+`epsilon > 1` — a real, encountered constraint once epsilon is split
+across few features, not a hypothetical edge case (`configs/
+privacy_track2.yaml`'s epsilon grid triggers it with fewer than ~10
+features at the higher end).
+
+**What is *not* claimed:** basic composition is used, not the tighter
+RDP/moments-accountant-style composition Track 1 gets from Opacus.
+Noise is added to the **training fold's features only** (mirroring the
+legacy design); the test fold is evaluated on clean, bounded-but-
+unperturbed features so utility is reported honestly. Because only the
+training release is perturbed, and standard DP post-processing
+immunity means any computation on already-DP data remains under the
+same guarantee, there is a *plausible* argument that the trained
+classifier's predictions remain protected under the training release's
+`(target_epsilon, target_delta)` — but **this is not a complete,
+reviewed formal local-DP proof**, and per the task instruction this
+repository does not claim one. Track 2 is presented purely as a
+**noise-robustness sensitivity analysis**: it asks "how much does
+utility degrade as calibrated per-feature noise increases," not "what
+is the formal privacy guarantee of the released model."
+
+### 11.2 Multiple noise seeds / replicates
+
+`n_replicates` independent replicates are run per
+`(fold, architecture, target_epsilon, mechanism)` — each replicate uses
+a distinct set of per-feature seeds (via `replicate_idx` in the
+`derive_child_seed` key), producing independent noise draws and hence
+independent trained models. These replicates exist to **quantify
+utility variability under perturbation**, analogous to Track 1's
+multiple noise seeds (Sec 6) but for a structurally different
+mechanism (input perturbation + ordinary training, vs. DP-SGD).
+
+### 11.3 Labeling requirements enforced in code
+
+Every output row from `run_outer_cv_perturbation` carries
+`privacy_track = "track2_perturbation_robustness"` (a Python constant,
+`PRIVACY_TRACK_LABEL`, not a free-text string chosen per call site) so
+downstream reporting (Phase 6/7) can mechanically distinguish Track 1
+and Track 2 rows and refuse to combine them into one privacy claim.
