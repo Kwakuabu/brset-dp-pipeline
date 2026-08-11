@@ -9,10 +9,38 @@ or required to generate or consume this fixture.
 import numpy as np
 import pandas as pd
 
+from brset_dp_pipeline.data.feature_provenance import get_primary_feature_columns
 from brset_dp_pipeline.data.patient_group_id import compute_patient_group_id
 from src.transform.transformer import DIAG_COLS
 
 TEST_SALT = "unit-test-salt-not-for-real-data"
+
+
+def make_synthetic_patient_level_df(
+    n_patients: int = 200,
+    seed: int = 0,
+    positive_rate: float = 0.3,
+) -> pd.DataFrame:
+    """Directly synthesize a one-row-per-patient analytical table
+    (patient_group_id, DR_binary_patient, every INCLUDED feature from
+    the provenance registry, plus patient_sex_binary/diabetes_int for
+    downstream fairness-stratification tests). Used by Phase 3+ tests
+    that need patient-level input without going through the eye-level
+    aggregation path. No real BRSET data involved."""
+    rng = np.random.default_rng(seed)
+    feature_cols = get_primary_feature_columns()
+
+    df = pd.DataFrame({
+        "patient_group_id": [compute_patient_group_id(1000 + i, salt=TEST_SALT)
+                              for i in range(n_patients)],
+        "DR_binary_patient": rng.choice([0, 1], size=n_patients,
+                                        p=[1 - positive_rate, positive_rate]),
+        "patient_sex_binary": rng.integers(0, 2, n_patients),
+        "diabetes_int": rng.integers(0, 2, n_patients),
+    })
+    for col in feature_cols:
+        df[col] = rng.normal(size=n_patients)
+    return df
 
 
 def make_synthetic_eye_level_df(

@@ -30,10 +30,17 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   `model.fit` call precedes all subgroup metric computation for a
   given fold/config); no per-subgroup `.fit()` call exists in the
   fairness path except an explicitly labeled sensitivity analysis.
-- **Status:** PLANNED (Phase 6). Phase 1 added a regression test
-  (`tests/unit/test_phase1_known_issues.py::test_experiment_e_full_trains_per_subgroup_models`)
-  that demonstrates the current anti-pattern using synthetic data, to
-  be replaced by a positive test once the shared-model design lands.
+- **Status:** IN PROGRESS (mechanics done in Phase 3, fairness metrics
+  still Phase 6). Phase 1 added a regression test
+  (`tests/unit/test_phase1_known_issues.py::test_experiment_e_full_group_folds_never_pool_across_groups`)
+  demonstrating the legacy anti-pattern using synthetic data. Phase 3's
+  `brset_dp_pipeline/evaluation/oof_runner.py` now provides the shared-
+  model harness itself — one model per fold, predictions for every
+  patient before demographics are attached
+  (`tests/integration/test_oof_runner.py::test_one_model_per_fold_covers_every_subgroup`)
+  — but subgroup metric computation, disparity estimates, and stable
+  fold-level storage of *fairness* results specifically are not yet
+  built; that is Phase 6.
 
 ## B. Patient-level leakage (no grouping key survives to modelling)
 
@@ -243,7 +250,42 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 - **Tests required:** same-outer-folds-across-configs test; abort-on-
   zero-valid-folds test; failed-configuration-is-reported-not-deleted
   test.
-- **Status:** PLANNED (Phase 3).
+- **Status:** DONE (synthetic-validated). `brset_dp_pipeline/
+  evaluation/folds.py` generates patient-level outer folds
+  (`StratifiedGroupKFold`, grouped by `patient_group_id` as a
+  defense-in-depth measure even though the input is already one row
+  per patient), validates them (hard abort via `FoldGenerationError`
+  on any overlap or empty split), and persists/reloads them to/from a
+  versioned JSON file (`save_folds`/`load_folds`, schema version
+  `"1.0"`). `brset_dp_pipeline/evaluation/oof_runner.py` is the shared
+  harness every later track (Phase 4/5/6) will call: it takes a
+  pre-generated `folds` list (never regenerates folds itself, so reuse
+  across architectures is structural, not assumed — proven by
+  `test_same_folds_reused_across_two_architectures_give_same_test_sets`),
+  fits preprocessing on the training fold only
+  (`evaluation/preprocessing.py`), catches only `ValueError` (not a
+  blanket `except Exception`) for expected per-fold failures (single-
+  class training fold, missing patient IDs), logs each with the
+  fold/config identifier via `logging` rather than suppressing
+  warnings globally, and raises `NoValidFoldsError` if every fold in a
+  configuration fails rather than returning an empty/misleading
+  summary. `brset_dp_pipeline/evaluation/provenance.py` +
+  `brset_dp_pipeline/config/run_config.py` +
+  `brset_dp_pipeline/evaluation/run_io.py` provide package-version/
+  platform/git-commit capture, a deterministic run ID (config +
+  commit hash), and persistence of config/provenance/folds/OOF-
+  predictions/fold-reports/failures together under one run directory.
+  25 new tests (unit + `tests/integration/test_oof_runner.py`), full
+  suite 75/75. **This is also where the Problem A fix becomes
+  mechanically real**, not just planned: `oof_runner.py` has no
+  per-subgroup branching anywhere — one model is fit per fold on all
+  training patients and predicts on all test patients before any
+  demographic attribute is attached, proven by
+  `test_one_model_per_fold_covers_every_subgroup`. Fairness metric
+  computation from these predictions (attaching demographics, computing
+  subgroup disparities) is still Phase 6's job — Phase 3 only
+  guarantees the predictions themselves are shared-model, leakage-free,
+  and patient-overlap-free.
 
 ## H. Statistical analysis over correlated samples
 
@@ -377,7 +419,7 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 |---|---|---|
 | 1 — Audit and preservation | **DONE** | This document + audit doc created; `methodology-v2` branched from `fd0268b`; legacy outputs moved to `outputs/legacy_pre_methodology_v2/` with notice; package/test scaffold created; 4 regression tests added on synthetic data (see `tests/unit/test_phase1_known_issues.py`) reproducing issues A, B, C, D2. |
 | 2 — Patient-level dataset & leakage controls | **DONE** | `patient_group_id` retained through `transformer.py` (salted, grouping-only, enforced by `assert_no_leakage`); one-row-per-patient table builder (`brset_dp_pipeline/data/patient_table.py`) with documented aggregation rules (`docs/methodology/patient_unit_definition.md`); `n_diagnoses` -> `n_non_dr_diagnoses` leakage fix; machine-readable feature provenance registry (`configs/feature_provenance.csv`); hard patient-overlap check (`brset_dp_pipeline/evaluation/patient_overlap.py`); legacy `dp_engine.py`/`dp_engine_v2.py`/`experiment_e.py`/`experiment_e_full.py` marked with LEGACY banners. 27 new tests, all passing; full suite 50/50. Smoke-validated (not a claimed result) against real local data (8,524 patients, leakage-free 14-feature matrix passes `assert_no_leakage`). Not yet wired into a fold generator (Phase 3). |
-| 3 — Correct evaluation foundation | PLANNED | Not started. |
+| 3 — Correct evaluation foundation | **DONE** | Persisted/versioned patient-level outer folds (`evaluation/folds.py`, `StratifiedGroupKFold`, independent per-repeat seeds); train-only preprocessing (`evaluation/preprocessing.py`); shared one-model-per-fold harness (`evaluation/oof_runner.py`) with expected-exception-only handling, per-fold logging, and hard abort on zero valid folds; run provenance + deterministic run ID + full run-artifact persistence (`evaluation/provenance.py`, `config/run_config.py`, `evaluation/run_io.py`). 25 new tests; full suite 75/75. Mechanically proves the Problem A shared-model precondition (not yet the fairness metrics themselves — Phase 6). |
 | 4 — Formal DP track | PLANNED | Not started. Highest technical risk — flagged above. |
 | 5 — Perturbation robustness track | PLANNED | Not started. |
 | 6 — Fairness and statistics | PLANNED | Not started. |
