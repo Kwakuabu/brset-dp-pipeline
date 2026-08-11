@@ -1,22 +1,36 @@
 """Automated leakage tests (Problem C.5): fail the build if any
 forbidden target-derived / grouping-only / stratification-only column
 enters the primary feature set."""
+
 import pytest
 
 from brset_dp_pipeline.data.feature_provenance import (
-    LeakageError, assert_no_leakage, get_feature_set,
-    get_forbidden_columns, get_primary_feature_columns, load_registry)
+    LeakageError,
+    assert_no_leakage,
+    get_feature_set,
+    get_forbidden_columns,
+    get_primary_feature_columns,
+    load_registry,
+)
 
 FORBIDDEN_EXAMPLES = [
-    "DR_SDRG", "DR_ICDR", "diabetic_retinopathy", "n_diagnoses",
-    "patient_group_id", "patient_sex_binary", "diabetes_int",
-    "DR_binary_patient", "exam_eye",
+    "DR_SDRG",
+    "DR_ICDR",
+    "diabetic_retinopathy",
+    "n_diagnoses",
+    "patient_group_id",
+    "patient_sex_binary",
+    "diabetes_int",
+    "DR_binary_patient",
+    "exam_eye",
 ]
 
 
 def test_registry_loads_and_has_expected_columns():
     registry = load_registry()
-    assert {"feature_name", "status", "leakage_assessment", "reason"} <= set(registry.columns)
+    assert {"feature_name", "status", "leakage_assessment", "reason"} <= set(
+        registry.columns
+    )
     assert len(registry) > 0
 
 

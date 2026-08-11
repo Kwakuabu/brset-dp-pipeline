@@ -1,10 +1,13 @@
 """Tests for brset_dp_pipeline.fairness.thresholds."""
+
 import numpy as np
 import pytest
 
 from brset_dp_pipeline.fairness.thresholds import (
-    apply_threshold, select_threshold_for_target_sensitivity,
-    select_threshold_youden)
+    apply_threshold,
+    select_threshold_for_target_sensitivity,
+    select_threshold_youden,
+)
 
 
 def _synthetic_scores(n=500, seed=0):

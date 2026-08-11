@@ -6,9 +6,9 @@ hard-coded numeric RESULTS, and (2) every number that DOES appear in a
 generated manuscript traces back to a loaded result-artifact file, not
 to a value invented by the builder.
 """
+
 import importlib.util
 import re
-import sys
 from pathlib import Path
 
 import pandas as pd
@@ -37,7 +37,9 @@ def test_builder_source_has_no_hardcoded_decimal_results():
     legacy build_manuscript.py (audit Sec 3.11)."""
     source = BUILDER_PATH.read_text()
     matches = DECIMAL_LITERAL_IN_STRING.findall(source)
-    assert matches == [], f"Hard-coded decimal literal(s) found in manuscript builder: {matches}"
+    assert (
+        matches == []
+    ), f"Hard-coded decimal literal(s) found in manuscript builder: {matches}"
 
 
 def test_builder_refuses_to_read_legacy_output_path():
@@ -73,12 +75,14 @@ def test_present_results_are_loaded_and_every_number_traces_to_the_csv(tmp_path)
     track1_dir = outputs_dir / "track1_formal_dp"
     track1_dir.mkdir(parents=True)
 
-    df = pd.DataFrame({
-        "architecture": ["logistic", "mlp"],
-        "target_epsilon": [2.0, 2.0],
-        "achieved_epsilon": [1.9932, 1.9877],
-        "sensitivity": [0.6123, 0.7011],
-    })
+    df = pd.DataFrame(
+        {
+            "architecture": ["logistic", "mlp"],
+            "target_epsilon": [2.0, 2.0],
+            "achieved_epsilon": [1.9932, 1.9877],
+            "sensitivity": [0.6123, 0.7011],
+        }
+    )
     df.to_csv(track1_dir / "summary.csv", index=False)
 
     results = module.load_corrected_results(outputs_dir)
@@ -93,7 +97,9 @@ def test_present_results_are_loaded_and_every_number_traces_to_the_csv(tmp_path)
 
     rendered_numbers = set(re.findall(r"\d+\.\d+", rendered))
     unexplained = rendered_numbers - csv_numbers
-    assert unexplained == set(), f"Manuscript contains numbers not present in the source CSV: {unexplained}"
+    assert (
+        unexplained == set()
+    ), f"Manuscript contains numbers not present in the source CSV: {unexplained}"
 
 
 def test_full_manuscript_build_runs_against_real_outputs_dir_without_error():

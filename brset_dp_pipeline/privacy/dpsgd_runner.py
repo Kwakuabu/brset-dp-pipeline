@@ -16,6 +16,7 @@ existed. No manual RDP/zCDP re-derivation happens anywhere in this
 module (contrast the frozen-legacy src/dp/dp_engine_v2.py, Problem I):
 achieved epsilon is read directly from Opacus's own RDP accountant.
 """
+
 import logging
 from dataclasses import asdict, dataclass
 
@@ -28,8 +29,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from brset_dp_pipeline.data.feature_provenance import assert_no_leakage
 from brset_dp_pipeline.evaluation.folds import Fold
-from brset_dp_pipeline.evaluation.patient_overlap import \
-    validate_no_patient_overlap
+from brset_dp_pipeline.evaluation.patient_overlap import validate_no_patient_overlap
 from brset_dp_pipeline.privacy.bounds import bounded_scale_train_test
 
 logger = logging.getLogger(__name__)
@@ -67,17 +67,29 @@ def compute_delta(n_train: int) -> float:
     return 1.0 / (10 * n_train)
 
 
-def _make_loader(X: np.ndarray, y: np.ndarray, batch_size: int, seed: int) -> DataLoader:
-    ds = TensorDataset(torch.tensor(X, dtype=torch.float32),
-                        torch.tensor(y, dtype=torch.long))
+def _make_loader(
+    X: np.ndarray, y: np.ndarray, batch_size: int, seed: int
+) -> DataLoader:
+    ds = TensorDataset(
+        torch.tensor(X, dtype=torch.float32), torch.tensor(y, dtype=torch.long)
+    )
     generator = torch.Generator().manual_seed(seed)
     return DataLoader(ds, batch_size=batch_size, shuffle=True, generator=generator)
 
 
 def train_one_fold_dp(
-    X_train, y_train, X_test, y_test,
-    model_builder, architecture: str, config_id: str, fold_id: str,
-    target_epsilon: float, epochs: int, batch_size: int, max_grad_norm: float,
+    X_train,
+    y_train,
+    X_test,
+    y_test,
+    model_builder,
+    architecture: str,
+    config_id: str,
+    fold_id: str,
+    target_epsilon: float,
+    epochs: int,
+    batch_size: int,
+    max_grad_norm: float,
     noise_seed: int,
 ) -> tuple:
     """Trains ONE model with DP-SGD on one fold, at one target epsilon,
@@ -91,9 +103,13 @@ def train_one_fold_dp(
 
     privacy_engine = PrivacyEngine(accountant="rdp")
     model, optimizer, train_loader = privacy_engine.make_private_with_epsilon(
-        module=model, optimizer=optimizer, data_loader=train_loader,
-        target_epsilon=target_epsilon, target_delta=delta,
-        epochs=epochs, max_grad_norm=max_grad_norm,
+        module=model,
+        optimizer=optimizer,
+        data_loader=train_loader,
+        target_epsilon=target_epsilon,
+        target_delta=delta,
+        epochs=epochs,
+        max_grad_norm=max_grad_norm,
     )
 
     criterion = nn.CrossEntropyLoss()
@@ -116,20 +132,28 @@ def train_one_fold_dp(
         pred = (proba >= 0.5).astype(int)
 
     record = PrivacyRunRecord(
-        config_id=config_id, fold_id=fold_id, architecture=architecture,
-        noise_seed=noise_seed, target_epsilon=float(target_epsilon),
-        achieved_epsilon=float(achieved_epsilon), delta=delta,
+        config_id=config_id,
+        fold_id=fold_id,
+        architecture=architecture,
+        noise_seed=noise_seed,
+        target_epsilon=float(target_epsilon),
+        achieved_epsilon=float(achieved_epsilon),
+        delta=delta,
         noise_multiplier=float(optimizer.noise_multiplier),
         max_grad_norm=float(max_grad_norm),
         sampling_rate=float(train_loader.sample_rate),
-        epochs=epochs, n_steps=n_steps, accountant="rdp",
-        n_train=len(y_train), n_test=len(y_test),
+        epochs=epochs,
+        n_steps=n_steps,
+        accountant="rdp",
+        n_train=len(y_train),
+        n_test=len(y_test),
     )
     return pred, proba, record
 
 
-def train_one_fold_nonprivate(X_train, y_train, X_test, y_test,
-                               model_builder, epochs, batch_size, seed):
+def train_one_fold_nonprivate(
+    X_train, y_train, X_test, y_test, model_builder, epochs, batch_size, seed
+):
     """Non-private comparator: same architecture, same bounded
     preprocessing, same optimizer settings, no PrivacyEngine -- for a
     fair "with vs. without DP" comparison per architecture."""
@@ -153,12 +177,16 @@ def train_one_fold_nonprivate(X_train, y_train, X_test, y_test,
     return pred, proba
 
 
-def _prepare_fold(f: Fold, patient_df_indexed: pd.DataFrame, feature_cols: list, target_col: str):
+def _prepare_fold(
+    f: Fold, patient_df_indexed: pd.DataFrame, feature_cols: list, target_col: str
+):
     missing_train = set(f.train_patient_ids) - set(patient_df_indexed.index)
     missing_test = set(f.test_patient_ids) - set(patient_df_indexed.index)
     if missing_train or missing_test:
-        return None, (f"{len(missing_train)} train / {len(missing_test)} test "
-                      f"patient_ids not found in patient_df")
+        return None, (
+            f"{len(missing_train)} train / {len(missing_test)} test "
+            f"patient_ids not found in patient_df"
+        )
 
     train_df = patient_df_indexed.loc[f.train_patient_ids]
     test_df = patient_df_indexed.loc[f.test_patient_ids]
@@ -174,9 +202,18 @@ def _prepare_fold(f: Fold, patient_df_indexed: pd.DataFrame, feature_cols: list,
 
 
 def run_outer_cv_dp(
-    patient_df: pd.DataFrame, feature_cols: list, target_col: str, patient_id_col: str,
-    folds: list[Fold], model_builder, architecture: str, config_id: str,
-    target_epsilons: list, epochs: int, batch_size: int, max_grad_norm: float,
+    patient_df: pd.DataFrame,
+    feature_cols: list,
+    target_col: str,
+    patient_id_col: str,
+    folds: list[Fold],
+    model_builder,
+    architecture: str,
+    config_id: str,
+    target_epsilons: list,
+    epochs: int,
+    batch_size: int,
+    max_grad_norm: float,
     noise_seeds: list,
 ) -> tuple[pd.DataFrame, pd.DataFrame, list]:
     assert_no_leakage(feature_cols)
@@ -190,8 +227,12 @@ def run_outer_cv_dp(
         validate_no_patient_overlap(f.train_patient_ids, f.test_patient_ids)
         prepared, failure_reason = _prepare_fold(f, indexed, feature_cols, target_col)
         if prepared is None:
-            logger.warning("fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, failure_reason)
-            failures.append({"fold_id": f.fold_id, "config_id": config_id, "reason": failure_reason})
+            logger.warning(
+                "fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, failure_reason
+            )
+            failures.append(
+                {"fold_id": f.fold_id, "config_id": config_id, "reason": failure_reason}
+            )
             continue
         X_train_b, y_train, X_test_b, y_test = prepared
 
@@ -199,28 +240,60 @@ def run_outer_cv_dp(
             for noise_seed in noise_seeds:
                 try:
                     y_pred, y_proba, record = train_one_fold_dp(
-                        X_train_b, y_train, X_test_b, y_test,
-                        model_builder, architecture, config_id, f.fold_id,
-                        target_epsilon, epochs, batch_size, max_grad_norm, noise_seed,
+                        X_train_b,
+                        y_train,
+                        X_test_b,
+                        y_test,
+                        model_builder,
+                        architecture,
+                        config_id,
+                        f.fold_id,
+                        target_epsilon,
+                        epochs,
+                        batch_size,
+                        max_grad_norm,
+                        noise_seed,
                     )
                 except (ValueError, RuntimeError) as e:
                     reason = f"DP-SGD training failed: {e}"
-                    logger.warning("fold=%s eps=%s seed=%s config=%s SKIPPED: %s",
-                                    f.fold_id, target_epsilon, noise_seed, config_id, reason)
-                    failures.append({"fold_id": f.fold_id, "config_id": config_id,
-                                     "target_epsilon": target_epsilon, "noise_seed": noise_seed,
-                                     "reason": reason})
+                    logger.warning(
+                        "fold=%s eps=%s seed=%s config=%s SKIPPED: %s",
+                        f.fold_id,
+                        target_epsilon,
+                        noise_seed,
+                        config_id,
+                        reason,
+                    )
+                    failures.append(
+                        {
+                            "fold_id": f.fold_id,
+                            "config_id": config_id,
+                            "target_epsilon": target_epsilon,
+                            "noise_seed": noise_seed,
+                            "reason": reason,
+                        }
+                    )
                     continue
 
-                for pid, yt, yp, ypr in zip(f.test_patient_ids, y_test, y_pred, y_proba):
-                    oof_rows.append({
-                        "config_id": config_id, "fold_id": f.fold_id,
-                        "repeat_idx": f.repeat_idx, "split_idx": f.split_idx,
-                        "architecture": architecture, "privacy_track": "track1_formal_dp",
-                        "target_epsilon": target_epsilon, "noise_seed": noise_seed,
-                        "patient_group_id": pid,
-                        "y_true": int(yt), "y_pred": int(yp), "y_proba": float(ypr),
-                    })
+                for pid, yt, yp, ypr in zip(
+                    f.test_patient_ids, y_test, y_pred, y_proba
+                ):
+                    oof_rows.append(
+                        {
+                            "config_id": config_id,
+                            "fold_id": f.fold_id,
+                            "repeat_idx": f.repeat_idx,
+                            "split_idx": f.split_idx,
+                            "architecture": architecture,
+                            "privacy_track": "track1_formal_dp",
+                            "target_epsilon": target_epsilon,
+                            "noise_seed": noise_seed,
+                            "patient_group_id": pid,
+                            "y_true": int(yt),
+                            "y_pred": int(yp),
+                            "y_proba": float(ypr),
+                        }
+                    )
                 privacy_records.append(record)
 
     if not oof_rows:
@@ -236,9 +309,17 @@ def run_outer_cv_dp(
 
 
 def run_outer_cv_nonprivate(
-    patient_df: pd.DataFrame, feature_cols: list, target_col: str, patient_id_col: str,
-    folds: list[Fold], model_builder, architecture: str, config_id: str,
-    epochs: int, batch_size: int, seeds: list,
+    patient_df: pd.DataFrame,
+    feature_cols: list,
+    target_col: str,
+    patient_id_col: str,
+    folds: list[Fold],
+    model_builder,
+    architecture: str,
+    config_id: str,
+    epochs: int,
+    batch_size: int,
+    seeds: list,
 ) -> tuple[pd.DataFrame, list]:
     """Non-private comparator harness, parallel to run_outer_cv_dp but
     without any privacy mechanism. Same folds, same bounded
@@ -254,23 +335,43 @@ def run_outer_cv_nonprivate(
         validate_no_patient_overlap(f.train_patient_ids, f.test_patient_ids)
         prepared, failure_reason = _prepare_fold(f, indexed, feature_cols, target_col)
         if prepared is None:
-            logger.warning("fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, failure_reason)
-            failures.append({"fold_id": f.fold_id, "config_id": config_id, "reason": failure_reason})
+            logger.warning(
+                "fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, failure_reason
+            )
+            failures.append(
+                {"fold_id": f.fold_id, "config_id": config_id, "reason": failure_reason}
+            )
             continue
         X_train_b, y_train, X_test_b, y_test = prepared
 
         for seed in seeds:
             y_pred, y_proba = train_one_fold_nonprivate(
-                X_train_b, y_train, X_test_b, y_test, model_builder, epochs, batch_size, seed)
+                X_train_b,
+                y_train,
+                X_test_b,
+                y_test,
+                model_builder,
+                epochs,
+                batch_size,
+                seed,
+            )
             for pid, yt, yp, ypr in zip(f.test_patient_ids, y_test, y_pred, y_proba):
-                oof_rows.append({
-                    "config_id": config_id, "fold_id": f.fold_id,
-                    "repeat_idx": f.repeat_idx, "split_idx": f.split_idx,
-                    "architecture": architecture, "privacy_track": "none_nonprivate_comparator",
-                    "target_epsilon": None, "noise_seed": seed,
-                    "patient_group_id": pid,
-                    "y_true": int(yt), "y_pred": int(yp), "y_proba": float(ypr),
-                })
+                oof_rows.append(
+                    {
+                        "config_id": config_id,
+                        "fold_id": f.fold_id,
+                        "repeat_idx": f.repeat_idx,
+                        "split_idx": f.split_idx,
+                        "architecture": architecture,
+                        "privacy_track": "none_nonprivate_comparator",
+                        "target_epsilon": None,
+                        "noise_seed": seed,
+                        "patient_group_id": pid,
+                        "y_true": int(yt),
+                        "y_pred": int(yp),
+                        "y_proba": float(ypr),
+                    }
+                )
 
     if not oof_rows:
         raise NoValidFoldsError(

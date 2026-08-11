@@ -1,4 +1,5 @@
 """Tests for brset_dp_pipeline.evaluation.provenance."""
+
 import re
 
 from brset_dp_pipeline.evaluation.provenance import capture_environment
@@ -7,7 +8,10 @@ from brset_dp_pipeline.evaluation.provenance import capture_environment
 def test_capture_environment_has_required_keys():
     env = capture_environment()
     assert set(env.keys()) == {
-        "timestamp_utc", "git_commit", "python_version", "platform",
+        "timestamp_utc",
+        "git_commit",
+        "python_version",
+        "platform",
         "package_versions",
     }
     assert {"numpy", "pandas", "scikit_learn"} <= set(env["package_versions"].keys())

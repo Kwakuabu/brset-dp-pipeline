@@ -1,10 +1,14 @@
 """Tests for brset_dp_pipeline.statistics.multiplicity."""
+
 import numpy as np
 from statsmodels.stats.multitest import multipletests
 
 from brset_dp_pipeline.statistics.multiplicity import (
-    P_VALUE_FLOOR, benjamini_hochberg_correction, holm_correction,
-    safe_p_value)
+    P_VALUE_FLOOR,
+    benjamini_hochberg_correction,
+    holm_correction,
+    safe_p_value,
+)
 
 
 def test_p_value_never_exactly_zero():
@@ -50,6 +54,7 @@ def test_correction_preserves_input_order():
     p_values = [0.5, 0.001, 0.3]
     adjusted = holm_correction(p_values)
     assert len(adjusted) == 3
-    # the smallest input p-value should still map to the smallest (or tied-smallest) adjusted p-value
+    # the smallest input p-value should still map to the smallest (or
+    # tied-smallest) adjusted p-value
     assert adjusted[1] <= adjusted[0]
     assert adjusted[1] <= adjusted[2]

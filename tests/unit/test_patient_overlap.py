@@ -1,10 +1,13 @@
 """Tests for the hard patient-overlap validation check
 (docs/audit/remediation_plan.md item B)."""
+
 import pytest
 
 from brset_dp_pipeline.evaluation.patient_overlap import (
-    PatientOverlapError, assert_one_row_per_patient,
-    validate_no_patient_overlap)
+    PatientOverlapError,
+    assert_one_row_per_patient,
+    validate_no_patient_overlap,
+)
 
 
 def test_no_overlap_passes_silently():

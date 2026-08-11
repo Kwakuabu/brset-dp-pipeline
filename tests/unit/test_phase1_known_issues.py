@@ -14,6 +14,7 @@ corresponding issue (see docs/audit/remediation_plan.md, "Tests
 required" per item). The Problem B tests below were updated in place
 once Phase 2 shipped the fix they were tracking.
 """
+
 import shutil
 import sys
 from pathlib import Path
@@ -43,6 +44,7 @@ def _cleanup_legacy_side_effect_dir():
 # ─────────────────────────────────────────────────────────────────────────
 # Problem D2: DP noise mechanism reuses the same random seed per feature
 # ─────────────────────────────────────────────────────────────────────────
+
 
 def test_inject_dp_noise_reuses_seed_across_features():
     """dp_engine_v2.inject_dp_noise (legacy) reconstructs the mechanism
@@ -78,6 +80,7 @@ def test_inject_dp_noise_sensitivity_is_hardcoded_default():
 # while DR_binary (derived from DR_ICDR) is the prediction target.
 # ─────────────────────────────────────────────────────────────────────────
 
+
 def test_n_diagnoses_includes_diabetic_retinopathy_diagnosis():
     """Reproduces the leakage path on a synthetic frame shaped like the
     real transform step (src/transform/transformer.py:13-14, 122-123):
@@ -90,8 +93,7 @@ def test_n_diagnoses_includes_diabetic_retinopathy_diagnosis():
     rng = np.random.default_rng(0)
     n = 200
     df = pd.DataFrame({c: rng.integers(0, 2, n) for c in DIAG_COLS})
-    df["DR_ICDR"] = np.where(df["diabetic_retinopathy"] == 1,
-                              rng.integers(1, 5, n), 0)
+    df["DR_ICDR"] = np.where(df["diabetic_retinopathy"] == 1, rng.integers(1, 5, n), 0)
 
     df["n_diagnoses"] = df[DIAG_COLS].sum(axis=1)
     df["DR_binary"] = (df["DR_ICDR"] > 0).astype(int)
@@ -103,6 +105,7 @@ def test_n_diagnoses_includes_diabetic_retinopathy_diagnosis():
     assert with_dr.mean() > without_dr.mean()
 
     from src.dp.dp_engine_v2 import FEATURE_COLS
+
     assert "n_diagnoses" in FEATURE_COLS
 
 
@@ -127,6 +130,7 @@ def test_feature_cols_excludes_dr_sdrg_but_not_n_diagnoses():
 # tests/unit/test_feature_provenance_leakage.py for the full Phase 2
 # regression coverage of this fix.
 # ─────────────────────────────────────────────────────────────────────────
+
 
 def test_patient_group_id_retained_and_renamed_in_transformer():
     """src/transform/transformer.py Step 7 (Phase 2 fix) retains the
@@ -156,13 +160,13 @@ def test_dp_engine_v2_legacy_has_no_grouping_identifier():
     from src.dp.dp_engine_v2 import FEATURE_COLS, TARGET_COLS
 
     all_cols = set(FEATURE_COLS) | set(TARGET_COLS)
-    assert not any("patient" in c.lower() and "group" in c.lower()
-                   for c in all_cols)
+    assert not any("patient" in c.lower() and "group" in c.lower() for c in all_cols)
 
 
 # ─────────────────────────────────────────────────────────────────────────
 # Problem A: fairness evaluation fits a separate model per subgroup
 # ─────────────────────────────────────────────────────────────────────────
+
 
 def _make_synthetic_df(n=400, seed=0):
     from src.dp.dp_engine_v2 import FEATURE_COLS
@@ -200,6 +204,7 @@ def test_experiment_e_full_group_folds_never_pool_across_groups():
     assert male_idx.isdisjoint(female_idx)
 
     from src.dp.dp_engine_v2 import FEATURE_COLS
+
     X_male = group_info["Male"]["df"][FEATURE_COLS].values
     y_male = group_info["Male"]["df"]["DR_binary"].values.astype(int)
     folds_male = eef.precompute_folds(X_male, y_male, None, "none")

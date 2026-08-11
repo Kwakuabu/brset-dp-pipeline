@@ -14,7 +14,6 @@ renders "**PENDING CORRECTED ANALYSIS**" instead of inventing or
 reusing legacy numbers. See docs/audit/remediation_plan.md Phase 8.
 """
 import argparse
-import json
 from pathlib import Path
 
 import pandas as pd
@@ -44,7 +43,9 @@ def load_corrected_results(outputs_dir: Path = REPO_ROOT / "outputs") -> dict:
     outputs/legacy_pre_methodology_v2/ -- that path is not even
     consulted here."""
     if outputs_dir.resolve() == LEGACY_OUTPUTS_DIR.resolve():
-        raise ValueError("Refusing to load corrected results from the legacy output path.")
+        raise ValueError(
+            "Refusing to load corrected results from the legacy output path."
+        )
     results = {}
     for name, rel_path in RESULTS_MANIFEST.items():
         path = outputs_dir / rel_path
@@ -74,8 +75,10 @@ def render_results_section(results: dict) -> str:
         )
     parts = []
     for name, df in results.items():
-        parts.append(f"### {name.replace('_', ' ').title()}\n\n"
-                     f"{render_dataframe_as_markdown_table(df)}\n")
+        parts.append(
+            f"### {name.replace('_', ' ').title()}\n\n"
+            f"{render_dataframe_as_markdown_table(df)}\n"
+        )
     return "\n".join(parts)
 
 
@@ -94,10 +97,12 @@ def render_conclusion_section(results: dict) -> str:
     # Even with results present, this function must not synthesize
     # prose beyond what a human author writes per-run -- placeholder
     # kept intentionally minimal.
-    return (f"{len(results)} corrected result artifact(s) loaded. "
-           "Conclusion prose must be authored by a human reviewer "
-           "referencing the tables above; this builder does not "
-           "auto-generate interpretive claims from numbers.")
+    return (
+        f"{len(results)} corrected result artifact(s) loaded. "
+        "Conclusion prose must be authored by a human reviewer "
+        "referencing the tables above; this builder does not "
+        "auto-generate interpretive claims from numbers."
+    )
 
 
 def load_static_sections() -> dict:

@@ -39,6 +39,7 @@ Three defects in the legacy mechanism are fixed here:
    (target_epsilon, target_delta) exactly, and both the total and the
    per-feature values are recorded.
 """
+
 import hashlib
 
 import numpy as np
@@ -92,11 +93,20 @@ def inject_calibrated_perturbation(
     feature_seeds = {}
 
     for j, col in enumerate(feature_cols):
-        seed = derive_child_seed(master_seed, fold_id, architecture,
-                                  target_epsilon, mechanism, col, replicate_idx)
+        seed = derive_child_seed(
+            master_seed,
+            fold_id,
+            architecture,
+            target_epsilon,
+            mechanism,
+            col,
+            replicate_idx,
+        )
         feature_seeds[col] = seed
         if mechanism == "laplace":
-            mech = Laplace(epsilon=per_feature_epsilon, sensitivity=1.0, random_state=seed)
+            mech = Laplace(
+                epsilon=per_feature_epsilon, sensitivity=1.0, random_state=seed
+            )
         else:
             # GaussianAnalytic (not the classic Gaussian mechanism): the
             # classic diffprivlib Gaussian mechanism refuses epsilon > 1
@@ -104,8 +114,12 @@ def inject_calibrated_perturbation(
             # exact analytic calibration valid for any epsilon > 0, which
             # per-feature epsilon can exceed with few features / large
             # target_epsilon. Numerically safer, not merely a workaround.
-            mech = GaussianAnalytic(epsilon=per_feature_epsilon, delta=per_feature_delta,
-                                    sensitivity=1.0, random_state=seed)
+            mech = GaussianAnalytic(
+                epsilon=per_feature_epsilon,
+                delta=per_feature_delta,
+                sensitivity=1.0,
+                random_state=seed,
+            )
         noise = np.array([mech.randomise(0.0) for _ in range(X_noised.shape[0])])
         X_noised[:, j] = X_bounded[:, j] + noise
 
@@ -116,8 +130,10 @@ def inject_calibrated_perturbation(
         "n_features": n_features,
         "per_feature_epsilon": per_feature_epsilon,
         "per_feature_delta": per_feature_delta,
-        "composed_epsilon": per_feature_epsilon * n_features,  # == target_epsilon, reported for auditability
-        "composed_delta": per_feature_delta * n_features,      # == target_delta, reported for auditability
+        "composed_epsilon": per_feature_epsilon
+        * n_features,  # == target_epsilon, reported for auditability
+        "composed_delta": per_feature_delta
+        * n_features,  # == target_delta, reported for auditability
         "sensitivity": 1.0,
         "master_seed": master_seed,
         "fold_id": fold_id,

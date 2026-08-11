@@ -1,23 +1,31 @@
 """Tests for brset_dp_pipeline.fairness.taxonomy -- exhaustive,
 mutually exclusive subgroup schemes (Problem E)."""
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from brset_dp_pipeline.fairness.taxonomy import (
-    AGE_BAND_LABELS, MIN_CLASS_N, MIN_SUBGROUP_N, assign_age_band,
-    assert_exhaustive_and_mutually_exclusive, build_fairness_groups,
-    subgroup_stability)
+    AGE_BAND_LABELS,
+    MIN_CLASS_N,
+    MIN_SUBGROUP_N,
+    assign_age_band,
+    assert_exhaustive_and_mutually_exclusive,
+    build_fairness_groups,
+    subgroup_stability,
+)
 
 
 def _synthetic_patient_df(n=300, seed=0):
     rng = np.random.default_rng(seed)
-    return pd.DataFrame({
-        "patient_group_id": [f"p{i}" for i in range(n)],
-        "patient_sex_binary": rng.integers(0, 2, n),
-        "diabetes_int": rng.integers(0, 2, n),
-        "patient_age_scaled": rng.uniform(0.1, 0.95, n),  # 10-95 years
-    }).set_index("patient_group_id", drop=False)
+    return pd.DataFrame(
+        {
+            "patient_group_id": [f"p{i}" for i in range(n)],
+            "patient_sex_binary": rng.integers(0, 2, n),
+            "diabetes_int": rng.integers(0, 2, n),
+            "patient_age_scaled": rng.uniform(0.1, 0.95, n),  # 10-95 years
+        }
+    ).set_index("patient_group_id", drop=False)
 
 
 def test_age_band_50_59_is_not_omitted():
@@ -33,10 +41,18 @@ def test_age_bands_are_exhaustive_across_a_wide_range():
     assert not bands.isna().any()
 
 
-@pytest.mark.parametrize("scheme_name", [
-    "sex", "age_band", "diabetes_status", "sex_x_age", "sex_x_diabetes",
-    "age_x_diabetes", "sex_x_age_x_diabetes",
-])
+@pytest.mark.parametrize(
+    "scheme_name",
+    [
+        "sex",
+        "age_band",
+        "diabetes_status",
+        "sex_x_age",
+        "sex_x_diabetes",
+        "age_x_diabetes",
+        "sex_x_age_x_diabetes",
+    ],
+)
 def test_every_scheme_is_exhaustive_and_mutually_exclusive(scheme_name):
     df = _synthetic_patient_df()
     schemes = build_fairness_groups(df)
@@ -70,13 +86,19 @@ def test_missing_group_assignment_raises():
 
 
 def test_subgroup_stability_flags_small_groups_not_drops_them():
-    counts = pd.DataFrame({
-        "n": [100, 10, 50],
-        "n_positive": [20, 8, 2],
-        "n_negative": [80, 2, 48],
-    })
+    counts = pd.DataFrame(
+        {
+            "n": [100, 10, 50],
+            "n_positive": [20, 8, 2],
+            "n_negative": [80, 2, 48],
+        }
+    )
     stable = subgroup_stability(counts)
-    assert list(stable) == [True, False, False]  # row1: n too small; row2: n_positive too small
+    assert list(stable) == [
+        True,
+        False,
+        False,
+    ]  # row1: n too small; row2: n_positive too small
     assert len(stable) == 3  # nothing dropped, just flagged
 
 

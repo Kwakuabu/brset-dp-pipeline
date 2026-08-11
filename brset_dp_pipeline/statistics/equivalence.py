@@ -6,6 +6,7 @@ interpret a non-significant difference test as proof of invariance
 experiment_e_full.py pattern of labeling a non-significant Friedman
 test result "INVARIANT".
 """
+
 import numpy as np
 from scipy import stats
 
@@ -24,21 +25,34 @@ def tost_equivalence_test(differences, margin: float, alpha: float = 0.05) -> di
     diffs = diffs[~np.isnan(diffs)]
     n = len(diffs)
     if n < 2:
-        return {"equivalent": None, "p_value": np.nan, "mean_difference": np.nan,
-                "margin": margin, "n": n, "reason": "insufficient data (n < 2)"}
+        return {
+            "equivalent": None,
+            "p_value": np.nan,
+            "mean_difference": np.nan,
+            "margin": margin,
+            "n": n,
+            "reason": "insufficient data (n < 2)",
+        }
 
     mean = float(diffs.mean())
     se = diffs.std(ddof=1) / np.sqrt(n)
     if se == 0:
         equivalent = abs(mean) < margin
-        return {"equivalent": bool(equivalent), "p_value": safe_p_value(0.0 if equivalent else 1.0),
-                "mean_difference": mean, "margin": margin, "n": n}
+        return {
+            "equivalent": bool(equivalent),
+            "p_value": safe_p_value(0.0 if equivalent else 1.0),
+            "mean_difference": mean,
+            "margin": margin,
+            "n": n,
+        }
 
-    t_lower = (mean - (-margin)) / se   # H0: true difference <= -margin
-    t_upper = (mean - margin) / se      # H0: true difference >= +margin
+    t_lower = (mean - (-margin)) / se  # H0: true difference <= -margin
+    t_upper = (mean - margin) / se  # H0: true difference >= +margin
     p_lower = 1 - stats.t.cdf(t_lower, df=n - 1)
     p_upper = stats.t.cdf(t_upper, df=n - 1)
-    p_tost = max(p_lower, p_upper)  # equivalence requires BOTH one-sided tests to reject
+    p_tost = max(
+        p_lower, p_upper
+    )  # equivalence requires BOTH one-sided tests to reject
 
     return {
         "equivalent": bool(p_tost < alpha),

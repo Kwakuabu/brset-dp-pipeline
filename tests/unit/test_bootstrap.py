@@ -1,10 +1,13 @@
 """Tests for brset_dp_pipeline.statistics.bootstrap -- patient-level /
 hierarchical bootstrap (Problem H)."""
+
 import numpy as np
 import pandas as pd
 
 from brset_dp_pipeline.statistics.bootstrap import (
-    bootstrap_gap_directly, patient_level_bootstrap)
+    bootstrap_gap_directly,
+    patient_level_bootstrap,
+)
 
 
 def _oof_with_repeats(n_patients=100, n_repeats=3, seed=0):
@@ -17,8 +20,14 @@ def _oof_with_repeats(n_patients=100, n_repeats=3, seed=0):
         y_true = int(rng.integers(0, 2))
         for r in range(n_repeats):
             y_pred = y_true if rng.random() < 0.8 else 1 - y_true
-            rows.append({"patient_group_id": f"p{i}", "repeat_idx": r,
-                        "y_true": y_true, "y_pred": y_pred})
+            rows.append(
+                {
+                    "patient_group_id": f"p{i}",
+                    "repeat_idx": r,
+                    "y_true": y_true,
+                    "y_pred": y_pred,
+                }
+            )
     return pd.DataFrame(rows)
 
 
@@ -74,8 +83,14 @@ def test_bootstrap_gap_directly_not_via_endpoint_subtraction():
         for i in range(80):
             y_true = int(rng.integers(0, 2))
             y_pred = y_true if rng.random() < acc else 1 - y_true
-            rows.append({"patient_group_id": f"{group}_{i}", "group": group,
-                        "y_true": y_true, "y_pred": y_pred})
+            rows.append(
+                {
+                    "patient_group_id": f"{group}_{i}",
+                    "group": group,
+                    "y_true": y_true,
+                    "y_pred": y_pred,
+                }
+            )
     df = pd.DataFrame(rows)
 
     result = bootstrap_gap_directly(df, "group", _accuracy, n_boot=500, random_seed=1)
@@ -90,11 +105,14 @@ def test_bootstrap_gap_handles_group_with_too_few_replicate_samples():
     """A group that disappears from a given resample (edge case for
     small n) should not crash -- that replicate is simply excluded
     from the distribution, not treated as a zero gap."""
-    df = pd.DataFrame({
-        "patient_group_id": ["p1", "p2", "p3"],
-        "group": ["A", "A", "A"],  # only one group present at all
-        "y_true": [1, 0, 1], "y_pred": [1, 0, 0],
-    })
+    df = pd.DataFrame(
+        {
+            "patient_group_id": ["p1", "p2", "p3"],
+            "group": ["A", "A", "A"],  # only one group present at all
+            "y_true": [1, 0, 1],
+            "y_pred": [1, 0, 0],
+        }
+    )
     result = bootstrap_gap_directly(df, "group", _accuracy, n_boot=50, random_seed=1)
     assert result["n_boot_valid"] == 0  # every replicate has <2 groups -> gap undefined
     assert result["ci_lower"] != result["ci_lower"]  # NaN

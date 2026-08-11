@@ -16,12 +16,15 @@ unsalted sha256 truncation in src/security/security.py
 (EncryptionManager.hash_identifier), which this module intentionally
 does not reuse. See docs/methodology/patient_unit_definition.md.
 """
+
 import hashlib
 import hmac
 import os
 
 _DEFAULT_SALT_ENV_VAR = "BRSET_PATIENT_GROUP_ID_SALT"
-_FALLBACK_SALT = "brset-dp-pipeline-methodology-v2-default-salt-DO-NOT-USE-IN-PRODUCTION"
+_FALLBACK_SALT = (
+    "brset-dp-pipeline-methodology-v2-default-salt-DO-NOT-USE-IN-PRODUCTION"
+)
 
 
 def _resolve_salt(salt: str | None) -> str:
@@ -33,7 +36,9 @@ def _resolve_salt(salt: str | None) -> str:
     return _FALLBACK_SALT
 
 
-def compute_patient_group_id(patient_id, salt: str | None = None, length: int = 16) -> str:
+def compute_patient_group_id(
+    patient_id, salt: str | None = None, length: int = 16
+) -> str:
     """Deterministic, non-reversible (given a secret salt) patient
     grouping identifier. Same patient_id + same salt -> same id, always;
     different patient_id -> different id (collision probability
@@ -47,7 +52,11 @@ def compute_patient_group_id(patient_id, salt: str | None = None, length: int = 
     return digest[:length]
 
 
-def compute_patient_group_id_series(patient_ids, salt: str | None = None, length: int = 16):
+def compute_patient_group_id_series(
+    patient_ids, salt: str | None = None, length: int = 16
+):
     """Vectorised convenience wrapper for a pandas Series / iterable of
     patient_id values."""
-    return [compute_patient_group_id(pid, salt=salt, length=length) for pid in patient_ids]
+    return [
+        compute_patient_group_id(pid, salt=salt, length=length) for pid in patient_ids
+    ]

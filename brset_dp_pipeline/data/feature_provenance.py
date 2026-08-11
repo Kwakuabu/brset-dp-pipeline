@@ -9,6 +9,7 @@ docs/methodology/patient_unit_definition.md for the aggregation rules
 behind each entry and docs/audit/current_methodology_audit.md Sec 3.3
 for the leakage history this registry exists to prevent a repeat of.
 """
+
 from pathlib import Path
 
 import pandas as pd
@@ -16,7 +17,13 @@ import pandas as pd
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = REPO_ROOT / "configs" / "feature_provenance.csv"
 
-VALID_STATUSES = {"INCLUDED", "EXCLUDED", "TARGET", "GROUPING_ONLY", "STRATIFICATION_ONLY"}
+VALID_STATUSES = {
+    "INCLUDED",
+    "EXCLUDED",
+    "TARGET",
+    "GROUPING_ONLY",
+    "STRATIFICATION_ONLY",
+}
 
 
 class LeakageError(ValueError):
@@ -41,7 +48,9 @@ def get_primary_feature_columns(registry: pd.DataFrame | None = None) -> list[st
     regardless of feature_set tag (i.e. demographic_clinical_history +
     image_quality_anatomical combined)."""
     registry = registry if registry is not None else load_registry()
-    return sorted(registry.loc[registry["status"] == "INCLUDED", "feature_name"].tolist())
+    return sorted(
+        registry.loc[registry["status"] == "INCLUDED", "feature_name"].tolist()
+    )
 
 
 def get_feature_set(name: str, registry: pd.DataFrame | None = None) -> list[str]:
@@ -53,7 +62,10 @@ def get_feature_set(name: str, registry: pd.DataFrame | None = None) -> list[str
         return get_primary_feature_columns(registry)
     valid_sets = set(registry["feature_set"].dropna()) - {"none"}
     if name not in valid_sets:
-        raise ValueError(f"Unknown feature set '{name}'; valid: {sorted(valid_sets)} or 'combined_leakage_free'")
+        raise ValueError(
+            f"Unknown feature set '{name}'; valid: {sorted(valid_sets)} "
+            f"or 'combined_leakage_free'"
+        )
     mask = (registry["status"] == "INCLUDED") & (registry["feature_set"] == name)
     return sorted(registry.loc[mask, "feature_name"].tolist())
 
@@ -63,7 +75,11 @@ def get_forbidden_columns(registry: pd.DataFrame | None = None) -> list[str]:
     TARGET, GROUPING_ONLY, and STRATIFICATION_ONLY entries."""
     registry = registry if registry is not None else load_registry()
     forbidden_statuses = {"EXCLUDED", "TARGET", "GROUPING_ONLY", "STRATIFICATION_ONLY"}
-    return sorted(registry.loc[registry["status"].isin(forbidden_statuses), "feature_name"].tolist())
+    return sorted(
+        registry.loc[
+            registry["status"].isin(forbidden_statuses), "feature_name"
+        ].tolist()
+    )
 
 
 def assert_no_leakage(columns, registry: pd.DataFrame | None = None) -> None:

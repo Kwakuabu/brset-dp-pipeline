@@ -2,6 +2,7 @@
 platform. Attached to every run's saved artifacts (Repository
 engineering requirements > Logging and provenance).
 """
+
 import platform
 import subprocess
 import sys
@@ -16,7 +17,10 @@ def get_git_commit() -> str | None:
     try:
         result = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            capture_output=True, text=True, timeout=5, check=True,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
         )
         return result.stdout.strip()
     except Exception:

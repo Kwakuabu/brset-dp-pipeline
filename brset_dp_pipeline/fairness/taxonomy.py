@@ -10,6 +10,7 @@ partition of the patient population by construction: each is built as
 the Cartesian product of exhaustive single-dimension partitions, so
 every patient falls into exactly one group per scheme.
 """
+
 from dataclasses import dataclass
 
 import pandas as pd
@@ -29,8 +30,13 @@ MIN_CLASS_N = 5  # minimum count of EACH outcome class within a subgroup
 
 
 def assign_age_band(age_years: pd.Series) -> pd.Series:
-    return pd.cut(age_years, bins=AGE_BAND_EDGES, labels=AGE_BAND_LABELS,
-                  right=False, include_lowest=True)
+    return pd.cut(
+        age_years,
+        bins=AGE_BAND_EDGES,
+        labels=AGE_BAND_LABELS,
+        right=False,
+        include_lowest=True,
+    )
 
 
 def assign_sex(patient_sex_binary: pd.Series) -> pd.Series:
@@ -47,11 +53,15 @@ def assign_diabetes_status(diabetes_int: pd.Series) -> pd.Series:
 @dataclass
 class GroupScheme:
     name: str
-    is_protected_attribute_scheme: bool  # False for pure-diabetes/clinical stratifier schemes
+    is_protected_attribute_scheme: (
+        bool  # False for pure-diabetes/clinical stratifier schemes
+    )
     labels: pd.Series  # one group label per patient, aligned to the input df's index
 
 
-def build_fairness_groups(patient_df: pd.DataFrame, age_scaled_col: str = "patient_age_scaled") -> dict:
+def build_fairness_groups(
+    patient_df: pd.DataFrame, age_scaled_col: str = "patient_age_scaled"
+) -> dict:
     """Returns {scheme_name: GroupScheme} for every taxonomy scheme.
     patient_df must have patient_sex_binary, diabetes_int, and
     age_scaled_col columns. age_scaled_col is transformer.py's
@@ -67,31 +77,49 @@ def build_fairness_groups(patient_df: pd.DataFrame, age_scaled_col: str = "patie
         "sex": GroupScheme("sex", True, sex),
         "age_band": GroupScheme("age_band", True, age),
         "diabetes_status": GroupScheme("diabetes_status", False, diabetes),
-        "sex_x_age": GroupScheme("sex_x_age", True, sex.astype(str) + "_" + age.astype(str)),
-        "sex_x_diabetes": GroupScheme("sex_x_diabetes", True, sex.astype(str) + "_" + diabetes.astype(str)),
-        "age_x_diabetes": GroupScheme("age_x_diabetes", True, age.astype(str) + "_" + diabetes.astype(str)),
+        "sex_x_age": GroupScheme(
+            "sex_x_age", True, sex.astype(str) + "_" + age.astype(str)
+        ),
+        "sex_x_diabetes": GroupScheme(
+            "sex_x_diabetes", True, sex.astype(str) + "_" + diabetes.astype(str)
+        ),
+        "age_x_diabetes": GroupScheme(
+            "age_x_diabetes", True, age.astype(str) + "_" + diabetes.astype(str)
+        ),
         "sex_x_age_x_diabetes": GroupScheme(
-            "sex_x_age_x_diabetes", True,
-            sex.astype(str) + "_" + age.astype(str) + "_" + diabetes.astype(str)),
+            "sex_x_age_x_diabetes",
+            True,
+            sex.astype(str) + "_" + age.astype(str) + "_" + diabetes.astype(str),
+        ),
     }
     for scheme in schemes.values():
         scheme.labels.index = patient_df.index
     return schemes
 
 
-def assert_exhaustive_and_mutually_exclusive(labels: pd.Series, patient_ids: pd.Series) -> None:
+def assert_exhaustive_and_mutually_exclusive(
+    labels: pd.Series, patient_ids: pd.Series
+) -> None:
     """Every patient must be assigned to exactly one non-null group."""
     if labels.isna().any():
         n_missing = int(labels.isna().sum())
-        raise ValueError(f"{n_missing} patient(s) have no assigned group -- "
-                         f"scheme is not exhaustive for this data.")
+        raise ValueError(
+            f"{n_missing} patient(s) have no assigned group -- "
+            f"scheme is not exhaustive for this data."
+        )
     if len(labels) != len(patient_ids) or not labels.index.equals(patient_ids.index):
-        raise ValueError("labels must be aligned 1:1 with patient_ids (mutual exclusivity "
-                         "requires exactly one label per patient).")
+        raise ValueError(
+            "labels must be aligned 1:1 with patient_ids (mutual exclusivity "
+            "requires exactly one label per patient)."
+        )
 
 
-def subgroup_stability(group_counts: pd.DataFrame, positive_col: str = "n_positive",
-                        negative_col: str = "n_negative", n_col: str = "n") -> pd.Series:
+def subgroup_stability(
+    group_counts: pd.DataFrame,
+    positive_col: str = "n_positive",
+    negative_col: str = "n_negative",
+    n_col: str = "n",
+) -> pd.Series:
     """Marks a subgroup UNSTABLE (not dropped) if it fails the
     prespecified minimum-N rule. Problem E.5: 'Mark estimates as
     unstable when positive or negative outcome counts are too small.'

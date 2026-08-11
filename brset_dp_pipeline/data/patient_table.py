@@ -18,6 +18,7 @@ docs/methodology/patient_unit_definition.md -- nothing here is decided
 silently; that document is the source of truth for *why*, this module
 is the implementation.
 """
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -31,18 +32,27 @@ NON_DR_DIAG_COLS = [c for c in DIAG_COLS if c != "diabetic_retinopathy"]
 # demographic / clinical-history columns that must be a SINGLE consistent
 # value per patient (verified, not silently assumed -- Problem B instruction)
 _CONSISTENCY_CHECKED_COLS = [
-    "patient_sex_binary", "diabetes_int", "patient_age_scaled",
-    "has_hypertension", "has_hypothyroidism", "has_hypercholesterolemia",
-    "insuline_binary", "camera_binary",
+    "patient_sex_binary",
+    "diabetes_int",
+    "patient_age_scaled",
+    "has_hypertension",
+    "has_hypothyroidism",
+    "has_hypercholesterolemia",
+    "insuline_binary",
+    "camera_binary",
 ]
 
 # eye-level image-quality/anatomical columns aggregated by mean (declared
 # rule; raw-code semantic direction not independently verified -- see
 # docs/methodology/patient_unit_definition.md)
 _MEAN_AGGREGATED_COLS = {
-    "vessels": "vessels", "macula": "macula", "focus": "focus",
-    "Illuminaton": "illumination", "image_field": "image_field",
-    "artifacts": "artifacts", "optic_disc_int": "optic_disc_int",
+    "vessels": "vessels",
+    "macula": "macula",
+    "focus": "focus",
+    "Illuminaton": "illumination",
+    "image_field": "image_field",
+    "artifacts": "artifacts",
+    "optic_disc_int": "optic_disc_int",
 }
 
 
@@ -63,7 +73,9 @@ class PatientTableBuildLog:
             "records_per_patient_min": self.records_per_patient_min,
             "records_per_patient_median": self.records_per_patient_median,
             "records_per_patient_max": self.records_per_patient_max,
-            "n_patients_inconsistent_demographics": self.n_patients_inconsistent_demographics,
+            "n_patients_inconsistent_demographics": (
+                self.n_patients_inconsistent_demographics
+            ),
             "inconsistent_fields": self.inconsistent_fields,
         }
 
@@ -75,11 +87,20 @@ def _mode_or_nan(series: pd.Series):
     return non_null.mode(dropna=True).iloc[0]
 
 
-def build_patient_level_table(df_eye_level: pd.DataFrame) -> tuple[pd.DataFrame, PatientTableBuildLog]:
-    required = {PATIENT_ID_COL, "DR_ICDR", *_CONSISTENCY_CHECKED_COLS, *_MEAN_AGGREGATED_COLS} | set(NON_DR_DIAG_COLS)
+def build_patient_level_table(
+    df_eye_level: pd.DataFrame,
+) -> tuple[pd.DataFrame, PatientTableBuildLog]:
+    required = {
+        PATIENT_ID_COL,
+        "DR_ICDR",
+        *_CONSISTENCY_CHECKED_COLS,
+        *_MEAN_AGGREGATED_COLS,
+    } | set(NON_DR_DIAG_COLS)
     missing = required - set(df_eye_level.columns)
     if missing:
-        raise ValueError(f"build_patient_level_table: missing required columns: {sorted(missing)}")
+        raise ValueError(
+            f"build_patient_level_table: missing required columns: {sorted(missing)}"
+        )
 
     grouped = df_eye_level.groupby(PATIENT_ID_COL, sort=False)
 
@@ -107,7 +128,9 @@ def build_patient_level_table(df_eye_level: pd.DataFrame) -> tuple[pd.DataFrame,
             row[out_col] = g[src_col].mean()
 
         # non-DR diagnosis count: per-code any-eye-positive, then summed
-        row["n_non_dr_diagnoses"] = sum(int((g[c] == 1).any()) for c in NON_DR_DIAG_COLS)
+        row["n_non_dr_diagnoses"] = sum(
+            int((g[c] == 1).any()) for c in NON_DR_DIAG_COLS
+        )
 
         rows.append(row)
 

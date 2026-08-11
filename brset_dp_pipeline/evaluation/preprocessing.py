@@ -7,6 +7,7 @@ accounted for." The scaler is fit on X_train ONLY; X_test is only ever
 no code path here through which test data can influence the fitted
 statistics.
 """
+
 from sklearn.preprocessing import StandardScaler
 
 

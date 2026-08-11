@@ -11,6 +11,7 @@ optional capability layered on top, not a replacement for the
 default-threshold (0.5) shared-model predictions oof_runner already
 produces.
 """
+
 import logging
 
 import numpy as np
@@ -20,12 +21,15 @@ from sklearn.model_selection import train_test_split
 from brset_dp_pipeline.data.feature_provenance import assert_no_leakage
 from brset_dp_pipeline.evaluation.folds import Fold
 from brset_dp_pipeline.evaluation.patient_overlap import (
-    assert_one_row_per_patient, validate_no_patient_overlap)
-from brset_dp_pipeline.evaluation.preprocessing import \
-    fit_transform_train_test
-from brset_dp_pipeline.fairness.thresholds import (DEFAULT_THRESHOLD,
-                                                     apply_threshold,
-                                                     select_threshold_youden)
+    assert_one_row_per_patient,
+    validate_no_patient_overlap,
+)
+from brset_dp_pipeline.evaluation.preprocessing import fit_transform_train_test
+from brset_dp_pipeline.fairness.thresholds import (
+    DEFAULT_THRESHOLD,
+    apply_threshold,
+    select_threshold_youden,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +39,15 @@ class NoValidFoldsError(RuntimeError):
 
 
 def run_outer_cv_with_nested_threshold(
-    patient_df: pd.DataFrame, feature_cols: list, target_col: str, patient_id_col: str,
-    folds: list[Fold], model_factory, config_id: str,
-    inner_val_fraction: float = 0.2, inner_split_seed: int = 0,
+    patient_df: pd.DataFrame,
+    feature_cols: list,
+    target_col: str,
+    patient_id_col: str,
+    folds: list[Fold],
+    model_factory,
+    config_id: str,
+    inner_val_fraction: float = 0.2,
+    inner_split_seed: int = 0,
 ) -> tuple[pd.DataFrame, list[dict], list]:
     """For each outer fold: splits the outer-training patients into an
     inner-train/inner-validation split, fits on inner-train, selects a
@@ -58,7 +68,9 @@ def run_outer_cv_with_nested_threshold(
         missing_test = set(f.test_patient_ids) - set(indexed.index)
         if missing_train or missing_test:
             reason = "missing patient ids in patient_df"
-            failures.append({"fold_id": f.fold_id, "config_id": config_id, "reason": reason})
+            failures.append(
+                {"fold_id": f.fold_id, "config_id": config_id, "reason": reason}
+            )
             continue
 
         train_df = indexed.loc[f.train_patient_ids]
@@ -68,12 +80,16 @@ def run_outer_cv_with_nested_threshold(
 
         if len(np.unique(y_train_full)) < 2:
             reason = "outer training fold has a single class"
-            failures.append({"fold_id": f.fold_id, "config_id": config_id, "reason": reason})
+            failures.append(
+                {"fold_id": f.fold_id, "config_id": config_id, "reason": reason}
+            )
             continue
 
         inner_train_ids, inner_val_ids = train_test_split(
-            f.train_patient_ids, test_size=inner_val_fraction,
-            stratify=y_train_full, random_state=inner_split_seed,
+            f.train_patient_ids,
+            test_size=inner_val_fraction,
+            stratify=y_train_full,
+            random_state=inner_split_seed,
         )
         assert_one_row_per_patient(inner_train_ids + inner_val_ids)
         validate_no_patient_overlap(inner_train_ids, inner_val_ids)
@@ -88,7 +104,9 @@ def run_outer_cv_with_nested_threshold(
 
         if len(np.unique(y_inner_train)) < 2 or len(np.unique(y_inner_val)) < 2:
             reason = "inner train/val split produced a single-class subset"
-            failures.append({"fold_id": f.fold_id, "config_id": config_id, "reason": reason})
+            failures.append(
+                {"fold_id": f.fold_id, "config_id": config_id, "reason": reason}
+            )
             continue
 
         X_inner_train = inner_train_df[feature_cols].values
@@ -102,7 +120,9 @@ def run_outer_cv_with_nested_threshold(
             threshold = select_threshold_youden(y_inner_val, inner_val_proba)
         except ValueError as e:
             reason = f"inner threshold selection failed: {e}"
-            failures.append({"fold_id": f.fold_id, "config_id": config_id, "reason": reason})
+            failures.append(
+                {"fold_id": f.fold_id, "config_id": config_id, "reason": reason}
+            )
             continue
 
         X_train_full = train_df[feature_cols].values
@@ -116,21 +136,42 @@ def run_outer_cv_with_nested_threshold(
         y_test_pred_default = apply_threshold(y_test_proba, DEFAULT_THRESHOLD)
 
         for pid, yt, ypr, yp_nested, yp_default in zip(
-                f.test_patient_ids, y_test, y_test_proba, y_test_pred_nested, y_test_pred_default):
-            oof_rows.append({
-                "config_id": config_id, "fold_id": f.fold_id,
-                "repeat_idx": f.repeat_idx, "split_idx": f.split_idx,
-                "patient_group_id": pid, "y_true": int(yt), "y_proba": float(ypr),
-                "y_pred_default_threshold": int(yp_default),
-                "y_pred_nested_threshold": int(yp_nested),
+            f.test_patient_ids,
+            y_test,
+            y_test_proba,
+            y_test_pred_nested,
+            y_test_pred_default,
+        ):
+            oof_rows.append(
+                {
+                    "config_id": config_id,
+                    "fold_id": f.fold_id,
+                    "repeat_idx": f.repeat_idx,
+                    "split_idx": f.split_idx,
+                    "patient_group_id": pid,
+                    "y_true": int(yt),
+                    "y_proba": float(ypr),
+                    "y_pred_default_threshold": int(yp_default),
+                    "y_pred_nested_threshold": int(yp_nested),
+                    "selected_threshold": float(threshold),
+                }
+            )
+        fold_reports.append(
+            {
+                "fold_id": f.fold_id,
+                "config_id": config_id,
+                "status": "ok",
                 "selected_threshold": float(threshold),
-            })
-        fold_reports.append({"fold_id": f.fold_id, "config_id": config_id, "status": "ok",
-                             "selected_threshold": float(threshold),
-                             "n_inner_train": len(y_inner_train), "n_inner_val": len(y_inner_val),
-                             "n_outer_train": len(y_train_full), "n_outer_test": len(y_test)})
+                "n_inner_train": len(y_inner_train),
+                "n_inner_val": len(y_inner_val),
+                "n_outer_train": len(y_train_full),
+                "n_outer_test": len(y_test),
+            }
+        )
 
     if not oof_rows:
-        raise NoValidFoldsError(f"config={config_id}: every fold failed ({len(failures)} failures).")
+        raise NoValidFoldsError(
+            f"config={config_id}: every fold failed ({len(failures)} failures)."
+        )
 
     return pd.DataFrame(oof_rows), fold_reports, failures

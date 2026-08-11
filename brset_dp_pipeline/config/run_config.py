@@ -7,6 +7,7 @@ a free string here rather than an enum tied to Phase 4/5 internals,
 which don't exist yet -- Phase 3 only needs "none" (the harness
 baseline, no privacy mechanism applied).
 """
+
 import hashlib
 import json
 from dataclasses import asdict, dataclass
@@ -14,8 +15,8 @@ from dataclasses import asdict, dataclass
 
 @dataclass(frozen=True)
 class RunConfig:
-    privacy_track: str          # "none" | "track1_formal_dp" | "track2_perturbation"
-    feature_set: str            # brset_dp_pipeline.data.feature_provenance named set
+    privacy_track: str  # "none" | "track1_formal_dp" | "track2_perturbation"
+    feature_set: str  # brset_dp_pipeline.data.feature_provenance named set
     model_architecture: str
     n_splits: int
     n_repeats: int

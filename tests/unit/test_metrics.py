@@ -1,10 +1,13 @@
 """Tests for brset_dp_pipeline.fairness.metrics -- full clinical metric
 set, graceful single-class handling (Problem F)."""
+
 import numpy as np
 
 from brset_dp_pipeline.fairness.metrics import (
-    calibration_intercept_slope, compute_clinical_metrics,
-    expected_calibration_error)
+    calibration_intercept_slope,
+    compute_clinical_metrics,
+    expected_calibration_error,
+)
 
 
 def test_all_required_metrics_present():
@@ -13,11 +16,25 @@ def test_all_required_metrics_present():
     y_proba = [0.1, 0.6, 0.9, 0.8, 0.2, 0.4, 0.3, 0.7]
     m = compute_clinical_metrics(y_true, y_pred, y_proba)
     required = {
-        "sensitivity", "specificity", "false_positive_rate", "false_negative_rate",
-        "ppv", "npv", "balanced_accuracy", "macro_f1", "roc_auc", "pr_auc",
-        "brier_score", "calibration_intercept", "calibration_slope",
-        "expected_calibration_error", "prediction_positive_rate", "outcome_prevalence",
-        "n", "n_positive", "n_negative",
+        "sensitivity",
+        "specificity",
+        "false_positive_rate",
+        "false_negative_rate",
+        "ppv",
+        "npv",
+        "balanced_accuracy",
+        "macro_f1",
+        "roc_auc",
+        "pr_auc",
+        "brier_score",
+        "calibration_intercept",
+        "calibration_slope",
+        "expected_calibration_error",
+        "prediction_positive_rate",
+        "outcome_prevalence",
+        "n",
+        "n_positive",
+        "n_negative",
     }
     assert required <= set(m.keys())
 
@@ -37,7 +54,9 @@ def test_single_class_subgroup_degrades_gracefully_not_a_crash():
     y_pred = [1, 0, 1, 1]
     y_proba = [0.9, 0.4, 0.8, 0.6]
     m = compute_clinical_metrics(y_true, y_pred, y_proba)  # must not raise
-    assert m["roc_auc"] != m["roc_auc"] or m["roc_auc"] is None or np.isnan(m["roc_auc"])
+    assert (
+        m["roc_auc"] != m["roc_auc"] or m["roc_auc"] is None or np.isnan(m["roc_auc"])
+    )
     assert m["specificity"] != m["specificity"]  # NaN: no negatives exist
 
 

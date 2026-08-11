@@ -14,6 +14,7 @@ ever produced duplicate patient rows, group-aware splitting still keeps
 every row for one patient in the same fold rather than silently
 reintroducing leakage.
 """
+
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -22,7 +23,9 @@ import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
 
 from brset_dp_pipeline.evaluation.patient_overlap import (
-    PatientOverlapError, validate_no_patient_overlap)
+    PatientOverlapError,
+    validate_no_patient_overlap,
+)
 
 FOLDS_SCHEMA_VERSION = "1.0"
 
@@ -42,8 +45,9 @@ class FoldGenerationError(RuntimeError):
     corrupted fold set."""
 
 
-def generate_patient_folds(patient_ids, y, n_splits: int = 5, n_repeats: int = 5,
-                            random_seed: int = 42) -> list[Fold]:
+def generate_patient_folds(
+    patient_ids, y, n_splits: int = 5, n_repeats: int = 5, random_seed: int = 42
+) -> list[Fold]:
     patient_ids = np.asarray(patient_ids)
     y = np.asarray(y)
     if len(patient_ids) != len(y):
@@ -63,17 +67,21 @@ def generate_patient_folds(patient_ids, y, n_splits: int = 5, n_repeats: int = 5
     folds = []
     for repeat_idx, child_seed in enumerate(repeat_seeds):
         repeat_random_state = int(child_seed.generate_state(1)[0] % (2**31 - 1))
-        splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True,
-                                         random_state=repeat_random_state)
+        splitter = StratifiedGroupKFold(
+            n_splits=n_splits, shuffle=True, random_state=repeat_random_state
+        )
         for split_idx, (train_idx, test_idx) in enumerate(
-                splitter.split(patient_ids, y, groups=patient_ids)):
-            folds.append(Fold(
-                fold_id=f"r{repeat_idx}_s{split_idx}",
-                repeat_idx=repeat_idx,
-                split_idx=split_idx,
-                train_patient_ids=sorted(patient_ids[train_idx].tolist()),
-                test_patient_ids=sorted(patient_ids[test_idx].tolist()),
-            ))
+            splitter.split(patient_ids, y, groups=patient_ids)
+        ):
+            folds.append(
+                Fold(
+                    fold_id=f"r{repeat_idx}_s{split_idx}",
+                    repeat_idx=repeat_idx,
+                    split_idx=split_idx,
+                    train_patient_ids=sorted(patient_ids[train_idx].tolist()),
+                    test_patient_ids=sorted(patient_ids[test_idx].tolist()),
+                )
+            )
 
     if not folds:
         raise FoldGenerationError("generate_patient_folds produced zero folds")
@@ -99,7 +107,9 @@ def validate_folds(folds: list[Fold]) -> list[dict]:
             status, reason = "FAILED_EMPTY", "empty train or test patient set"
         reports.append({"fold_id": f.fold_id, "status": status, "reason": reason})
         if status != "ok":
-            raise FoldGenerationError(f"Fold {f.fold_id} failed validation: {status} -- {reason}")
+            raise FoldGenerationError(
+                f"Fold {f.fold_id} failed validation: {status} -- {reason}"
+            )
     return reports
 
 

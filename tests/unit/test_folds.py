@@ -1,10 +1,15 @@
 """Tests for brset_dp_pipeline.evaluation.folds."""
+
 import pytest
 
-from brset_dp_pipeline.evaluation.folds import (Fold, FoldGenerationError,
-                                                  generate_patient_folds,
-                                                  load_folds, save_folds,
-                                                  validate_folds)
+from brset_dp_pipeline.evaluation.folds import (
+    Fold,
+    FoldGenerationError,
+    generate_patient_folds,
+    load_folds,
+    save_folds,
+    validate_folds,
+)
 from tests.fixtures.synthetic_brset import make_synthetic_patient_level_df
 
 
@@ -35,14 +40,18 @@ def test_same_seed_gives_identical_folds():
     ids, y = _ids_and_y()
     folds_a = generate_patient_folds(ids, y, n_splits=5, n_repeats=2, random_seed=7)
     folds_b = generate_patient_folds(ids, y, n_splits=5, n_repeats=2, random_seed=7)
-    assert [f.test_patient_ids for f in folds_a] == [f.test_patient_ids for f in folds_b]
+    assert [f.test_patient_ids for f in folds_a] == [
+        f.test_patient_ids for f in folds_b
+    ]
 
 
 def test_different_seed_gives_different_folds():
     ids, y = _ids_and_y()
     folds_a = generate_patient_folds(ids, y, n_splits=5, n_repeats=2, random_seed=1)
     folds_b = generate_patient_folds(ids, y, n_splits=5, n_repeats=2, random_seed=2)
-    assert [f.test_patient_ids for f in folds_a] != [f.test_patient_ids for f in folds_b]
+    assert [f.test_patient_ids for f in folds_a] != [
+        f.test_patient_ids for f in folds_b
+    ]
 
 
 def test_different_repeats_within_one_run_are_not_identical_partitions():
@@ -63,15 +72,25 @@ def test_duplicate_patient_ids_raise():
 
 
 def test_validate_folds_raises_on_manually_injected_overlap():
-    bad_fold = Fold(fold_id="bad", repeat_idx=0, split_idx=0,
-                     train_patient_ids=["p1", "p2"], test_patient_ids=["p2", "p3"])
+    bad_fold = Fold(
+        fold_id="bad",
+        repeat_idx=0,
+        split_idx=0,
+        train_patient_ids=["p1", "p2"],
+        test_patient_ids=["p2", "p3"],
+    )
     with pytest.raises(FoldGenerationError):
         validate_folds([bad_fold])
 
 
 def test_validate_folds_raises_on_empty_test_set():
-    bad_fold = Fold(fold_id="bad", repeat_idx=0, split_idx=0,
-                     train_patient_ids=["p1", "p2"], test_patient_ids=[])
+    bad_fold = Fold(
+        fold_id="bad",
+        repeat_idx=0,
+        split_idx=0,
+        train_patient_ids=["p1", "p2"],
+        test_patient_ids=[],
+    )
     with pytest.raises(FoldGenerationError):
         validate_folds([bad_fold])
 
@@ -85,8 +104,12 @@ def test_save_and_load_folds_roundtrip(tmp_path):
     loaded_folds, loaded_config, schema_version = load_folds(path)
     assert schema_version == "1.0"
     assert loaded_config == {"run_id": "test_run", "n_splits": 5}
-    assert [f.test_patient_ids for f in loaded_folds] == [f.test_patient_ids for f in folds]
-    assert [f.train_patient_ids for f in loaded_folds] == [f.train_patient_ids for f in folds]
+    assert [f.test_patient_ids for f in loaded_folds] == [
+        f.test_patient_ids for f in folds
+    ]
+    assert [f.train_patient_ids for f in loaded_folds] == [
+        f.train_patient_ids for f in folds
+    ]
 
 
 def test_loaded_folds_are_reusable_identically_across_two_configs(tmp_path):
@@ -100,5 +123,6 @@ def test_loaded_folds_are_reusable_identically_across_two_configs(tmp_path):
 
     folds_for_config_a, _, _ = load_folds(path)
     folds_for_config_b, _, _ = load_folds(path)
-    assert [f.test_patient_ids for f in folds_for_config_a] == \
-           [f.test_patient_ids for f in folds_for_config_b]
+    assert [f.test_patient_ids for f in folds_for_config_a] == [
+        f.test_patient_ids for f in folds_for_config_b
+    ]

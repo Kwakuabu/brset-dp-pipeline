@@ -1,6 +1,7 @@
 """Tests for brset_dp_pipeline.statistics.equivalence -- TOST
 equivalence testing (Problem H.14), the corrected replacement for
 interpreting a non-significant Friedman test as "invariance"."""
+
 import numpy as np
 import pytest
 

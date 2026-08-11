@@ -1,13 +1,16 @@
 """Tests for brset_dp_pipeline.privacy.bounds (Track 1 fixed-bound
 preprocessing)."""
+
 import numpy as np
 import pytest
 
-from brset_dp_pipeline.privacy.bounds import (BoundsError, bounded_scale,
-                                               bounded_scale_train_test,
-                                               load_feature_bounds)
-from brset_dp_pipeline.data.feature_provenance import \
-    get_primary_feature_columns
+from brset_dp_pipeline.privacy.bounds import (
+    BoundsError,
+    bounded_scale,
+    bounded_scale_train_test,
+    load_feature_bounds,
+)
+from brset_dp_pipeline.data.feature_provenance import get_primary_feature_columns
 
 
 def test_bounds_registered_for_every_primary_feature():

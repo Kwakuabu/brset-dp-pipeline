@@ -1,14 +1,16 @@
 """Tests for train-only preprocessing (Problem D/G)."""
+
 import numpy as np
 
-from brset_dp_pipeline.evaluation.preprocessing import \
-    fit_transform_train_test
+from brset_dp_pipeline.evaluation.preprocessing import fit_transform_train_test
 
 
 def test_scaler_statistics_come_from_train_only():
     rng = np.random.default_rng(0)
     X_train = rng.normal(loc=0.0, scale=1.0, size=(200, 3))
-    X_test = rng.normal(loc=50.0, scale=1.0, size=(50, 3))  # very different distribution
+    X_test = rng.normal(
+        loc=50.0, scale=1.0, size=(50, 3)
+    )  # very different distribution
 
     _Xtr_s, _Xte_s, scaler = fit_transform_train_test(X_train, X_test)
 

@@ -6,6 +6,7 @@ legacy n_diagnoses; raw DIAG_COLS/DR_ICDR/DR_SDRG still passed through
 for downstream patient-table aggregation). No real BRSET data is used
 or required to generate or consume this fixture.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -30,14 +31,19 @@ def make_synthetic_patient_level_df(
     rng = np.random.default_rng(seed)
     feature_cols = get_primary_feature_columns()
 
-    df = pd.DataFrame({
-        "patient_group_id": [compute_patient_group_id(1000 + i, salt=TEST_SALT)
-                              for i in range(n_patients)],
-        "DR_binary_patient": rng.choice([0, 1], size=n_patients,
-                                        p=[1 - positive_rate, positive_rate]),
-        "patient_sex_binary": rng.integers(0, 2, n_patients),
-        "diabetes_int": rng.integers(0, 2, n_patients),
-    })
+    df = pd.DataFrame(
+        {
+            "patient_group_id": [
+                compute_patient_group_id(1000 + i, salt=TEST_SALT)
+                for i in range(n_patients)
+            ],
+            "DR_binary_patient": rng.choice(
+                [0, 1], size=n_patients, p=[1 - positive_rate, positive_rate]
+            ),
+            "patient_sex_binary": rng.integers(0, 2, n_patients),
+            "diabetes_int": rng.integers(0, 2, n_patients),
+        }
+    )
     for col in feature_cols:
         df[col] = rng.normal(size=n_patients)
     return df
@@ -74,7 +80,9 @@ def make_synthetic_eye_level_df(
 
         # patient-level DR status: any-positive across eyes, so give at
         # least one eye a chance to be positive for diabetic patients
-        dr_icdr_positive_eye = rng.integers(0, n_eyes) if diabetes and rng.random() < 0.4 else -1
+        dr_icdr_positive_eye = (
+            rng.integers(0, n_eyes) if diabetes and rng.random() < 0.4 else -1
+        )
 
         for eye_idx in range(n_eyes):
             row = {

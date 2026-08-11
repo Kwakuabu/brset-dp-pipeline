@@ -1,6 +1,7 @@
 """Multiple-comparison correction and safe p-value handling
 (Problem H.9-12).
 """
+
 import numpy as np
 
 P_VALUE_FLOOR = 1e-300  # a p-value must never be reported as exactly 0.0

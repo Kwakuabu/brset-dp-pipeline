@@ -7,11 +7,17 @@ of (y_true, y_pred, y_proba), and degrades gracefully (documented NaN,
 not a crash) when a metric is not estimable for a given group (e.g.
 single-class subgroups).
 """
+
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (average_precision_score, balanced_accuracy_score,
-                              brier_score_loss, confusion_matrix, f1_score,
-                              roc_auc_score)
+from sklearn.metrics import (
+    average_precision_score,
+    balanced_accuracy_score,
+    brier_score_loss,
+    confusion_matrix,
+    f1_score,
+    roc_auc_score,
+)
 
 DEFAULT_ECE_BINS = 10
 
@@ -20,8 +26,9 @@ def _safe_div(numerator, denominator):
     return float(numerator) / denominator if denominator > 0 else np.nan
 
 
-def expected_calibration_error(y_true: np.ndarray, y_proba: np.ndarray,
-                                n_bins: int = DEFAULT_ECE_BINS) -> float:
+def expected_calibration_error(
+    y_true: np.ndarray, y_proba: np.ndarray, n_bins: int = DEFAULT_ECE_BINS
+) -> float:
     """ECE with declared, fixed-width bins over [0,1] (Problem F)."""
     y_true = np.asarray(y_true)
     y_proba = np.asarray(y_proba)
@@ -31,7 +38,11 @@ def expected_calibration_error(y_true: np.ndarray, y_proba: np.ndarray,
     if n == 0:
         return np.nan
     for lo, hi in zip(bin_edges[:-1], bin_edges[1:]):
-        in_bin = (y_proba > lo) & (y_proba <= hi) if lo > 0 else (y_proba >= lo) & (y_proba <= hi)
+        in_bin = (
+            (y_proba > lo) & (y_proba <= hi)
+            if lo > 0
+            else (y_proba >= lo) & (y_proba <= hi)
+        )
         n_bin = int(in_bin.sum())
         if n_bin == 0:
             continue
@@ -59,7 +70,9 @@ def calibration_intercept_slope(y_true: np.ndarray, y_proba: np.ndarray) -> tupl
         return np.nan, np.nan
 
 
-def compute_clinical_metrics(y_true, y_pred, y_proba=None, ece_bins: int = DEFAULT_ECE_BINS) -> dict:
+def compute_clinical_metrics(
+    y_true, y_pred, y_proba=None, ece_bins: int = DEFAULT_ECE_BINS
+) -> dict:
     """Computes the full Problem F metric set for one group's
     predictions. y_proba may be None (metrics requiring it are NaN)."""
     y_true = np.asarray(y_true)
@@ -72,11 +85,11 @@ def compute_clinical_metrics(y_true, y_pred, y_proba=None, ece_bins: int = DEFAU
         cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
         tn, fp, fn, tp = cm.ravel()
 
-    sensitivity = _safe_div(tp, tp + fn)   # TPR / recall
-    specificity = _safe_div(tn, tn + fp)   # TNR
+    sensitivity = _safe_div(tp, tp + fn)  # TPR / recall
+    specificity = _safe_div(tn, tn + fp)  # TNR
     fpr = _safe_div(fp, fp + tn)
     fnr = _safe_div(fn, fn + tp)
-    ppv = _safe_div(tp, tp + fp)           # precision
+    ppv = _safe_div(tp, tp + fp)  # precision
     npv = _safe_div(tn, tn + fn)
 
     metrics = {
@@ -89,27 +102,42 @@ def compute_clinical_metrics(y_true, y_pred, y_proba=None, ece_bins: int = DEFAU
         "false_negative_rate": fnr,
         "ppv": ppv,
         "npv": npv,
-        "balanced_accuracy": (balanced_accuracy_score(y_true, y_pred)
-                              if n_classes >= 2 else np.nan),
-        "macro_f1": (f1_score(y_true, y_pred, average="macro", zero_division=0)
-                    if n_classes >= 1 else np.nan),
+        "balanced_accuracy": (
+            balanced_accuracy_score(y_true, y_pred) if n_classes >= 2 else np.nan
+        ),
+        "macro_f1": (
+            f1_score(y_true, y_pred, average="macro", zero_division=0)
+            if n_classes >= 1
+            else np.nan
+        ),
         "prediction_positive_rate": _safe_div(int((y_pred == 1).sum()), n),
         "outcome_prevalence": _safe_div(int((y_true == 1).sum()), n),
     }
 
     if y_proba is not None:
         y_proba = np.asarray(y_proba, dtype=float)
-        metrics["roc_auc"] = (roc_auc_score(y_true, y_proba) if n_classes >= 2 else np.nan)
-        metrics["pr_auc"] = (average_precision_score(y_true, y_proba) if n_classes >= 2 else np.nan)
-        metrics["brier_score"] = (brier_score_loss(y_true, y_proba) if n >= 1 else np.nan)
+        metrics["roc_auc"] = (
+            roc_auc_score(y_true, y_proba) if n_classes >= 2 else np.nan
+        )
+        metrics["pr_auc"] = (
+            average_precision_score(y_true, y_proba) if n_classes >= 2 else np.nan
+        )
+        metrics["brier_score"] = brier_score_loss(y_true, y_proba) if n >= 1 else np.nan
         intercept, slope = calibration_intercept_slope(y_true, y_proba)
         metrics["calibration_intercept"] = intercept
         metrics["calibration_slope"] = slope
         metrics["expected_calibration_error"] = (
-            expected_calibration_error(y_true, y_proba, ece_bins) if n >= 1 else np.nan)
+            expected_calibration_error(y_true, y_proba, ece_bins) if n >= 1 else np.nan
+        )
     else:
-        for key in ("roc_auc", "pr_auc", "brier_score", "calibration_intercept",
-                    "calibration_slope", "expected_calibration_error"):
+        for key in (
+            "roc_auc",
+            "pr_auc",
+            "brier_score",
+            "calibration_intercept",
+            "calibration_slope",
+            "expected_calibration_error",
+        ):
             metrics[key] = np.nan
 
     return metrics

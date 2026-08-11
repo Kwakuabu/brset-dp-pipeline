@@ -1,4 +1,5 @@
 """Tests for brset_dp_pipeline.data.patient_group_id."""
+
 from brset_dp_pipeline.data.patient_group_id import compute_patient_group_id
 
 

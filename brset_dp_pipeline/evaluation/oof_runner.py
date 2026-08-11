@@ -18,6 +18,7 @@ downstream (Phase 6), never here -- see
 tests/integration/test_oof_runner.py::test_one_model_per_fold_covers_every_subgroup
 for the test proving this.
 """
+
 import logging
 from dataclasses import dataclass
 
@@ -26,10 +27,8 @@ import pandas as pd
 
 from brset_dp_pipeline.data.feature_provenance import assert_no_leakage
 from brset_dp_pipeline.evaluation.folds import Fold
-from brset_dp_pipeline.evaluation.patient_overlap import \
-    validate_no_patient_overlap
-from brset_dp_pipeline.evaluation.preprocessing import \
-    fit_transform_train_test
+from brset_dp_pipeline.evaluation.patient_overlap import validate_no_patient_overlap
+from brset_dp_pipeline.evaluation.preprocessing import fit_transform_train_test
 
 logger = logging.getLogger(__name__)
 
@@ -76,9 +75,13 @@ def run_outer_cv(
         missing_train = set(f.train_patient_ids) - set(indexed.index)
         missing_test = set(f.test_patient_ids) - set(indexed.index)
         if missing_train or missing_test:
-            reason = (f"{len(missing_train)} train / {len(missing_test)} test "
-                      f"patient_ids not found in patient_df")
-            logger.warning("fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, reason)
+            reason = (
+                f"{len(missing_train)} train / {len(missing_test)} test "
+                f"patient_ids not found in patient_df"
+            )
+            logger.warning(
+                "fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, reason
+            )
             failures.append(FoldFailure(f.fold_id, config_id, reason))
             continue
 
@@ -89,7 +92,9 @@ def run_outer_cv(
 
         if len(np.unique(y_train)) < 2:
             reason = "training fold has a single class; cannot fit a classifier"
-            logger.warning("fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, reason)
+            logger.warning(
+                "fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, reason
+            )
             failures.append(FoldFailure(f.fold_id, config_id, reason))
             continue
 
@@ -98,35 +103,46 @@ def run_outer_cv(
         X_train_s, X_test_s, _scaler = fit_transform_train_test(X_train, X_test)
 
         try:
-            model = model_factory()               # ONE model instance for this fold
-            model.fit(X_train_s, y_train)          # fit ONCE on ALL training patients
-            y_pred = model.predict(X_test_s)       # predict ONCE for ALL test patients
-            y_proba = (model.predict_proba(X_test_s)[:, 1]
-                       if hasattr(model, "predict_proba")
-                       else np.full(len(y_test), np.nan))
+            model = model_factory()  # ONE model instance for this fold
+            model.fit(X_train_s, y_train)  # fit ONCE on ALL training patients
+            y_pred = model.predict(X_test_s)  # predict ONCE for ALL test patients
+            y_proba = (
+                model.predict_proba(X_test_s)[:, 1]
+                if hasattr(model, "predict_proba")
+                else np.full(len(y_test), np.nan)
+            )
         except ValueError as e:
             reason = f"model fit/predict failed: {e}"
-            logger.warning("fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, reason)
+            logger.warning(
+                "fold=%s config=%s SKIPPED: %s", f.fold_id, config_id, reason
+            )
             failures.append(FoldFailure(f.fold_id, config_id, reason))
             continue
 
         for pid, yt, yp, ypr in zip(f.test_patient_ids, y_test, y_pred, y_proba):
-            oof_rows.append({
-                "config_id": config_id,
+            oof_rows.append(
+                {
+                    "config_id": config_id,
+                    "fold_id": f.fold_id,
+                    "repeat_idx": f.repeat_idx,
+                    "split_idx": f.split_idx,
+                    "patient_group_id": pid,
+                    "y_true": int(yt),
+                    "y_pred": int(yp),
+                    "y_proba": float(ypr),
+                }
+            )
+        fold_reports.append(
+            {
                 "fold_id": f.fold_id,
-                "repeat_idx": f.repeat_idx,
-                "split_idx": f.split_idx,
-                "patient_group_id": pid,
-                "y_true": int(yt),
-                "y_pred": int(yp),
-                "y_proba": float(ypr),
-            })
-        fold_reports.append({
-            "fold_id": f.fold_id, "config_id": config_id, "status": "ok",
-            "n_train": int(len(y_train)), "n_test": int(len(y_test)),
-            "train_prevalence": float(np.mean(y_train)),
-            "test_prevalence": float(np.mean(y_test)),
-        })
+                "config_id": config_id,
+                "status": "ok",
+                "n_train": int(len(y_train)),
+                "n_test": int(len(y_test)),
+                "train_prevalence": float(np.mean(y_train)),
+                "test_prevalence": float(np.mean(y_test)),
+            }
+        )
 
     if not oof_rows:
         raise NoValidFoldsError(

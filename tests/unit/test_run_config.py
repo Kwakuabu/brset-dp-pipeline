@@ -1,11 +1,17 @@
 """Tests for brset_dp_pipeline.config.run_config."""
+
 from brset_dp_pipeline.config.run_config import RunConfig, compute_run_id
 
 
 def _cfg(**overrides):
-    base = dict(privacy_track="none", feature_set="combined_leakage_free",
-                model_architecture="LogisticRegression", n_splits=5,
-                n_repeats=5, random_seed=42)
+    base = dict(
+        privacy_track="none",
+        feature_set="combined_leakage_free",
+        model_architecture="LogisticRegression",
+        n_splits=5,
+        n_repeats=5,
+        random_seed=42,
+    )
     base.update(overrides)
     return RunConfig(**base)
 

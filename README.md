@@ -1,185 +1,218 @@
-# BRSET Secure ETL + Differential Privacy Pipeline
+# BRSET Differential Privacy Pipeline
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Research-orange)](README.md)
+[![Status](https://img.shields.io/badge/Status-Research%20%E2%80%94%20methodology%20validated%20on%20synthetic%20data-orange)](docs/audit/remediation_plan.md)
 
-A production-grade, privacy-preserving ETL pipeline for ophthalmological
-retinal image data with differential privacy enforcement, designed for
-hospital-grade healthcare cybersecurity research.
+A privacy-preserving machine learning research pipeline for structured
+ophthalmological metadata, built on the BRSET dataset. This repository
+is mid-remediation: an initial implementation was audited, found to
+have several confirmed methodological defects, and is being
+systematically corrected on the `methodology-v2` branch. **Read this
+section before anything else in this README.**
 
----
+## Project status (read this first)
 
-## Overview
-
-Built on the BRSET dataset (16,266 retinal images, Brazilian Multilabel
-Ophthalmological Dataset), this pipeline implements a full data engineering
-stack with privacy-by-design architecture suitable for clinical deployment.
-
-### Pipeline Architecture
-
-```
-labels_brset.csv
-      ↓
-[1] Extract     — Schema validation, business rule checks, Fernet encryption,
-                  row fingerprinting for incremental loading
-      ↓
-[2] Transform   — 8-step transformation: standardisation, comorbidity parsing,
-                  stratified imputation, quality filtering, feature engineering,
-                  de-identification, sensitivity computation
-      ↓
-[3] Load        — DP-gated ML feature layer; ML training blocked unless
-                  privacy budget approved
-      ↓
-[4] DP Experiments — Laplace/Gaussian mechanisms, privacy-utility tradeoff,
-                     subgroup fairness analysis (Bagdasaryan et al. 2019)
-```
-
----
-
-## Key Features
-
-| Feature | Implementation |
+| | |
 |---|---|
-| **Encryption at rest** | Fernet symmetric encryption on 5 sensitive columns |
-| **Envelope encryption** | PBKDF2-HMAC-SHA256 key wrapping via env var (simulated KMS) |
-| **Incremental loading** | SHA-256 row fingerprinting — only changed rows reprocessed |
-| **Data lineage** | Full row provenance from CSV line → analytics DB |
-| **Checkpoint/retry** | Exponential backoff, resume from last completed step |
-| **Business rule validation** | Range checks, allowed-value checks, nullability enforcement |
-| **Privacy budget ledger** | Architectural DP gate — ML layer blocked when budget exceeded |
-| **Subgroup fairness** | Disparate impact analysis across sex, age, diabetes status |
-| **Drift detection** | Chi-square (categorical) + KS test (numeric) with baseline comparison |
-| **Alerting** | Desktop notifications + email (optional SMTP) + audit DB |
-| **Live dashboard** | Flask web UI with real-time log streaming |
-| **Concurrent access** | SQLite WAL mode for safe multi-reader access |
+| **Corrected methodology** | Implemented and validated against synthetic fixtures. See `docs/audit/remediation_plan.md` for the phase-by-phase status of every fix. |
+| **Real-data results** | **None exist yet.** Phase 8 (the real-data run) is gated behind explicit authorisation and a completed review of Phases 1–7 — see `docs/audit/remediation_plan.md`. Any number you see in this repository's legacy files was produced by the pre-remediation methodology and must not be cited. |
+| **Legacy pipeline** | The original ETL + DP experiments (`src/`, `experiment_e*.py`, `build_manuscript*.py`, `generate_*.py`) are frozen, marked LEGACY in-file, and preserved for provenance only — see `docs/audit/current_methodology_audit.md`. |
 
----
+Three distinct things live in this repository. Do not confuse them:
 
-## Experimental Results
+1. **Primary formal-DP experiment ("Track 1")** — `brset_dp_pipeline/privacy/dpsgd_runner.py`. DP-SGD via [Opacus](https://opacus.ai/), a formal per-patient differential privacy guarantee with an achieved-epsilon accountant. This is the methodology the manuscript's title refers to.
+2. **Secondary robustness analysis ("Track 2")** — `brset_dp_pipeline/privacy/perturbation_runner.py`. "Calibrated input-perturbation robustness" — noise-perturbed features fed to ordinary classifiers. **This is not a formal DP guarantee** and must never be described as one; see `docs/methodology/privacy_threat_model.md` Sec 11.
+3. **Legacy pipeline** — the original ETL + DP prototype. Frozen, LEGACY-banner-marked in every affected file, kept for audit traceability only.
 
-Four classifiers (Logistic Regression, Random Forest, SVM, MLP) were evaluated
-under Laplace and Gaussian DP across 15 ε levels (0.1–10.0) with 5×5 repeated
-stratified k-fold cross-validation and 2,000-resample bootstrap 95% CIs.
+## Scientific question
 
-### Experiment A — Privacy-Utility Tradeoff (DR binary detection, Laplace)
+For a diabetic-retinopathy screening classifier trained on structured
+(non-image) BRSET metadata, how does formal patient-level differential
+privacy affect discrimination/calibration performance and its
+distribution across prespecified demographic subgroups, evaluated from
+one shared model's predictions rather than per-subgroup-trained
+models? Full statement, including what is explicitly out of scope:
+`manuscript/v2/sections/01_research_question.md`.
 
-| ε | MLP F1 [95% CI] | MLP Util. Loss | LR F1 | LR Util. Loss |
-|---|---|---|---|---|
-| Baseline | 0.7522 | — | 0.6856 | — |
-| 0.1 | 0.4829 [0.4821, 0.4841] | 35.8% | 0.6857 | <0.1% |
-| 0.5 | 0.6089 [0.5777, 0.6387] | 19.1% | 0.6855 | <0.1% |
-| 1.0 | 0.6617 [0.6400, 0.6821] | 12.0% | 0.6856 | <0.1% |
-| 2.0 | 0.6957 [0.6796, 0.7103] | 7.5% | 0.6856 | <0.1% |
-| 5.0 | 0.7187 [0.6987, 0.7344] | 4.5% | 0.6857 | <0.1% |
-| 10.0 | 0.7488 [0.7400, 0.7578] | 0.5% | 0.6856 | <0.1% |
+## Dataset access
 
-**Recommended operating point: ε = 2.0** — MLP retains AUC=0.9320 (7.5% F1 loss);
-Logistic Regression is mechanism-agnostic with near-zero utility loss at all budgets.
+BRSET (v1.0.2) requires **credentialed access** via PhysioNet — it is
+not openly public. PhysioNet credentialing, CITI "Data or Specimens
+Only Research" training, and a signed Data Use Agreement (PhysioNet
+Credentialed Health Data License 1.5.0) are required before download:
+<https://physionet.org/content/brazilian-ophthalmological/>
 
-### Experiment B — Laplace vs Gaussian (DR binary, 4 models × 15 ε = 60 comparisons)
+Full access requirements, citation, and ethics provenance (verified
+directly against the PhysioNet listing, not assumed):
+`docs/governance/data_access_and_ethics.md`.
 
-Laplace outperformed Gaussian in **34 of 60** comparisons (57%, Wilcoxon p<0.05),
-with large effect sizes for MLP (Cohen's d=3.47 at ε=1.0) and SVM (d=3.17 at ε=0.5).
-Gaussian outperformed Laplace for SVM at intermediate budgets (ε=1.5–3.0; d up to 5.46),
-indicating SVM's decision boundary is sensitive to noise distribution in this range.
-Logistic Regression showed no significant difference between mechanisms at any ε level.
+## Privacy unit and threat model
 
-### Experiment C — Subgroup Fairness (6 demographic groups)
-
-Fairness gap (max − min subgroup F1) at baseline: **0.3182**
-(Male Diabetic F1=0.8734 vs Female Non-Diabetic F1=0.5552).
-
-The gap is **structurally invariant** across all 15 ε levels:
-0.3174 at ε=0.1 → 0.3176 at ε=10.0 (Δ=0.0002, within bootstrap CI bounds).
-
-This **directly contradicts** Bagdasaryan et al. (2019) for classical ML on structured
-clinical data: DP noise does not amplify demographic performance disparities here.
-The gap is structural (driven by near-zero DR prevalence in Female Non-Diabetic patients)
-and cannot be remediated by privacy budget adjustment alone.
-
----
+**Privacy unit: one patient.** The primary analytical table is one row
+per patient (`brset_dp_pipeline/data/patient_table.py`); neighbouring
+datasets are defined as differing by exactly one patient's row. Full
+threat model — accountant, delta policy, bounds, multi-seed semantics,
+and documented open limitations (no model-release composition
+accounting implemented, `secure_mode=False`) — in
+`docs/methodology/privacy_threat_model.md`.
 
 ## Installation
 
-```bash
-git clone https://github.com/[0;36m[INPUT][0m Your GitHub username: Kwakuabu/[0;36m[INPUT][0m Repository name (e.g. brset-dp-pipeline): .git
-cd [0;36m[INPUT][0m Repository name (e.g. brset-dp-pipeline): 
-pip install -r requirements.txt
-```
-
-Obtain the BRSET dataset via PhysioNet (PhysioNet credentialing required):
-https://physionet.org/content/brset/
+Supported Python: 3.11 (developed and tested on 3.11.9).
 
 ```bash
-cp /path/to/labels_brset.csv data/
+git clone https://github.com/Kwakuabu/brset-dp-pipeline.git
+cd brset-dp-pipeline
 
-# Optional: activate envelope encryption
-export BRSET_MASTER_KEY="your-32-char-passphrase"
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 
-# Run full pipeline
-python3 pipeline.py --mode full --epsilon 1.0 --experiment-id run_001
-
-# Start dashboard
-python3 dashboard.py
-# Open http://localhost:5000
+pip install -r requirements.txt          # base pipeline
+pip install -r requirements-dev.txt      # test tooling
+pip install -r requirements-privacy.txt  # Track 1 only (torch + opacus)
 ```
 
----
+## Synthetic smoke test (no BRSET data required)
 
-## Project Structure
+The entire corrected methodology — patient-level aggregation, leakage
+guards, fold generation, Track 1 DP-SGD, Track 2 perturbation
+robustness, fairness metrics, and statistics — is validated against
+synthetic fixtures and requires no credentialed data access:
 
-```
-brset_pipeline/
-├── pipeline.py                    # CLI orchestrator
-├── dashboard.py                   # Flask web dashboard
-├── config/config.py               # Centralised configuration
-├── src/
-│   ├── security/security.py       # Encryption, audit trail, budget ledger
-│   ├── extract/extractor.py       # CSV → source DB (encrypted, incremental)
-│   ├── transform/transformer.py   # 8-step transformation pipeline
-│   ├── load/loader.py             # DP-gated analytics loader
-│   ├── dp/dp_engine.py            # DP mechanisms + experiments
-│   ├── analytics/analytics.py     # Query interface
-│   ├── validation/validator.py    # Business rule validation
-│   ├── checkpoint/checkpoint.py   # Checkpoint and retry logic
-│   ├── alerts/alerter.py          # Desktop + email alerting
-│   └── drift/drift_detector.py    # Statistical drift detection
-└── requirements.txt
+```bash
+pytest tests/ -v
 ```
 
----
+Run only the fast unit tests (skips DP-SGD/perturbation training,
+which take a few seconds each):
 
-## Security Notes
+```bash
+pytest tests/unit/ -v
+```
 
-- Patient data (CSV + databases) is excluded from this repository via .gitignore
-- The BRSET dataset must be obtained independently via PhysioNet
-- Encryption keys are never committed — generate fresh keys on each deployment
-- For production deployment, replace file-based key storage with AWS KMS or HashiCorp Vault
+## Real-data preparation
 
----
+1. Obtain `labels_brset.csv` via credentialed PhysioNet access (see
+   above) and place it at `data/labels_brset.csv` (git-ignored).
+2. Set an encryption/hashing salt (never commit this value):
+   ```bash
+   export BRSET_PATIENT_GROUP_ID_SALT="your-secret-salt"
+   ```
+3. Run the legacy ETL (`extractor.py` → `transformer.py`, now
+   producing `patient_group_id` and `n_non_dr_diagnoses` per the Phase
+   2 fixes) to populate `databases/`, or work directly from the raw
+   CSV as shown in the Phase 2–4 real-data smoke checks recorded in
+   `docs/audit/remediation_plan.md`.
+4. **Do not present any output of this step as a corrected finding**
+   until Phase 8 is authorised and complete.
 
-## Research Context
+## Running the corrected pipeline
 
-Developed as part of MSc research in Cybersecurity and Digital Forensics at
-Wisconsin International University College. Associated with the thesis:
-*"Privacy-Preserving Machine Learning Framework for EMR Threat Detection"*
+There is currently no single unified CLI entry point for the
+corrected pipeline (`brset_dp_pipeline/cli/` is scaffolded, not yet
+implemented) — the components are composed programmatically. The
+pattern used for every real-data smoke check in this remediation:
 
-**Author:** [0;36m[INPUT][0m Your full name (for README attribution): 
-**Award:** Best MSc Research in Machine Learning, 2025
-**Institution:** Wisconsin International University College / 37 Military Hospital, Ghana Armed Forces
+```python
+from brset_dp_pipeline.data.patient_table import build_patient_level_table
+from brset_dp_pipeline.data.feature_provenance import get_primary_feature_columns, assert_no_leakage
+from brset_dp_pipeline.evaluation.folds import generate_patient_folds
+from brset_dp_pipeline.privacy.dpsgd_runner import run_outer_cv_dp
+from brset_dp_pipeline.privacy.models_torch import build_logistic_model
 
----
+# patient_df: eye-level dataframe with patient_group_id, DR_ICDR, DIAG_COLS,
+# and the transformer.py-derived columns (see docs/methodology/patient_unit_definition.md)
+patient_df, build_log = build_patient_level_table(eye_level_df)
 
-## References
+feature_cols = get_primary_feature_columns()
+folds = generate_patient_folds(patient_df["patient_group_id"], patient_df["DR_binary_patient"],
+                                n_splits=5, n_repeats=5, random_seed=42)
 
-- Dwork, C. & Roth, A. (2014). The Algorithmic Foundations of Differential Privacy.
-- Bagdasaryan, E. et al. (2019). Differential Privacy Has Disparate Impact on Model Accuracy.
-- Mironov, I. (2017). Rényi Differential Privacy of the Sampled Gaussian Mechanism.
-- Nakayama, L.F. et al. (2022). BRSET: A Brazilian Multilabel Ophthalmological Dataset.
+oof_df, privacy_df, failures = run_outer_cv_dp(
+    patient_df, feature_cols, "DR_binary_patient", "patient_group_id",
+    folds, build_logistic_model, "logistic", config_id="run_001",
+    target_epsilons=[1.0, 2.0, 4.0, 8.0], epochs=10, batch_size=32,
+    max_grad_norm=1.0, noise_seeds=[1001, 1002, 1003],
+)
+```
 
----
+See `tests/integration/` for the equivalent Track 2 and fairness/
+threshold compositions, and `configs/*.yaml` for the prespecified
+hyperparameter grids.
 
-## License
+## Output structure
 
-MIT License — code only. Data not included. See LICENSE for details.
+```
+outputs/
+├── legacy_pre_methodology_v2/   # frozen, superseded results — DO NOT CITE (see its README)
+└── (corrected outputs land here once produced — none exist yet)
+
+manuscript/
+├── v2/                          # corrected manuscript source (generated, PENDING results)
+├── *.docx                       # historical manuscripts — superseded, DO NOT CITE
+```
+
+Every corrected run persists its resolved config, environment
+provenance, versioned fold assignment, and out-of-fold predictions
+together under one run directory (`brset_dp_pipeline/evaluation/
+run_io.py`).
+
+## Reproducibility
+
+- Deterministic run IDs (config + git commit hash —
+  `brset_dp_pipeline/config/run_config.py`).
+- Versioned, persisted patient-level fold assignments, reused
+  identically across every architecture/privacy configuration in a
+  run — never regenerated per config.
+- Every seed (fold generation, DP noise, perturbation replicates) is
+  recorded, never implicit.
+- Package versions, platform, and git commit captured per run
+  (`brset_dp_pipeline/evaluation/provenance.py`).
+
+## Manuscript
+
+`manuscript/v2/manuscript_v2.md`, generated by
+`manuscript/v2/build_manuscript_v2.py`:
+
+```bash
+python3 manuscript/v2/build_manuscript_v2.py
+```
+
+Methods sections are populated now (patient-level unit of analysis,
+feature provenance, formal privacy definition, fairness evaluation,
+statistical plan). **Results and Conclusion render "PENDING CORRECTED
+ANALYSIS"** until Phase 8 produces real result artifacts — the builder
+never reads from `outputs/legacy_pre_methodology_v2/` and contains no
+hard-coded numeric results (enforced by
+`tests/integration/test_manuscript_v2_consistency.py`).
+
+## Limitations
+
+Full list: `manuscript/v2/sections/10_limitations.md` and
+`docs/audit/remediation_plan.md`. Headline items: no real-data results
+exist yet; ~34% of real patients have at least one missing primary
+feature value with no imputation strategy defined; image-quality field
+code semantics are not independently verified against an authoritative
+BRSET data dictionary; Track 1 does not implement model-release
+composition accounting; Track 2 provides no complete formal local-DP
+proof.
+
+## Citation
+
+*Pending publication.* This work has not been submitted or published.
+Do not cite this repository as a peer-reviewed source.
+
+## Licence
+
+MIT License — code only, no data included. BRSET data is governed by
+its own PhysioNet Data Use Agreement (see Dataset access, above), not
+by this repository's licence. See `LICENSE`.
+
+## Further reading
+
+- `docs/audit/current_methodology_audit.md` — every confirmed defect in the original implementation, with file/line citations.
+- `docs/audit/remediation_plan.md` — phase-by-phase remediation status (single source of truth for "is X actually fixed").
+- `docs/methodology/patient_unit_definition.md`, `privacy_threat_model.md`, `fairness_evaluation.md`, `statistical_analysis_plan.md`.
+- `docs/governance/data_access_and_ethics.md`.
+- `outputs/legacy_pre_methodology_v2/README.md` — why the legacy results must not be cited.

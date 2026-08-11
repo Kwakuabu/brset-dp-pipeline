@@ -1,10 +1,15 @@
 """Tests for brset_dp_pipeline.fairness.disparity."""
+
 import numpy as np
 import pandas as pd
 
 from brset_dp_pipeline.fairness.disparity import (
-    compute_group_metrics, demographic_parity_difference,
-    equal_opportunity_difference, equalized_odds_difference, max_min_gap)
+    compute_group_metrics,
+    demographic_parity_difference,
+    equal_opportunity_difference,
+    equalized_odds_difference,
+    max_min_gap,
+)
 
 
 def _predictions_df(n_per_group=100, seed=0):
@@ -18,10 +23,16 @@ def _predictions_df(n_per_group=100, seed=0):
     for group, sensitivity in [("A", 0.9), ("B", 0.3)]:
         y_true = rng.integers(0, 2, n_per_group)
         correct_positive = rng.uniform(0, 1, n_per_group) < sensitivity
-        y_pred = np.where(y_true == 1, correct_positive.astype(int),
-                          (rng.uniform(0, 1, n_per_group) < 0.1).astype(int))  # small FPR
-        y_proba = np.where(y_pred == 1, rng.uniform(0.5, 1.0, n_per_group),
-                           rng.uniform(0.0, 0.5, n_per_group))
+        y_pred = np.where(
+            y_true == 1,
+            correct_positive.astype(int),
+            (rng.uniform(0, 1, n_per_group) < 0.1).astype(int),
+        )  # small FPR
+        y_proba = np.where(
+            y_pred == 1,
+            rng.uniform(0.5, 1.0, n_per_group),
+            rng.uniform(0.0, 0.5, n_per_group),
+        )
         for yt, yp, ypr in zip(y_true, y_pred, y_proba):
             rows.append({"group": group, "y_true": yt, "y_pred": yp, "y_proba": ypr})
     return pd.DataFrame(rows)
@@ -74,11 +85,19 @@ def test_max_min_gap_identifies_best_worst_group():
 def test_max_min_gap_excludes_unstable_groups():
     df = _predictions_df(n_per_group=100)
     # inject a tiny, unstable third group
-    tiny = pd.DataFrame({"group": ["C"] * 3, "y_true": [1, 1, 0], "y_pred": [1, 0, 0],
-                         "y_proba": [0.6, 0.4, 0.3]})
+    tiny = pd.DataFrame(
+        {
+            "group": ["C"] * 3,
+            "y_true": [1, 1, 0],
+            "y_pred": [1, 0, 0],
+            "y_proba": [0.6, 0.4, 0.3],
+        }
+    )
     df_with_tiny = pd.concat([df, tiny], ignore_index=True)
     gm = compute_group_metrics(df_with_tiny, "group")
     assert not gm.loc[gm["group"] == "C", "stable"].iloc[0]
     result = max_min_gap(gm, "sensitivity", "group")
-    assert result["worst_group"] != "C"  # tiny unstable group must not drive the headline gap
+    assert (
+        result["worst_group"] != "C"
+    )  # tiny unstable group must not drive the headline gap
     assert result["n_stable_groups"] == 2

@@ -521,7 +521,24 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   manuscript v2, and any generated summary text.
 - **Tests required:** none (documentation correction); optionally a
   grep-based CI check for specific banned phrases.
-- **Status:** PLANNED (Phase 7).
+- **Status:** DONE. README.md fully rewritten: removed "hospital-grade,"
+  "suitable for clinical deployment," the unverified "Best MSc Research
+  in Machine Learning, 2025" award claim, the unverified military-
+  hospital institutional affiliation claim, and the entire legacy
+  "Experimental Results" section (hardcoded numbers plus "**directly
+  contradicts** Bagdasaryan et al. (2019)" and "structurally invariant"
+  language — both banned phrasings named explicitly in the task brief).
+  Replaced with an accurate project-status table, the three-track
+  distinction (Track 1 / Track 2 / legacy), the research question,
+  dataset access requirements, privacy threat model summary,
+  installation, synthetic smoke test, real-data prep, a worked
+  composition example for running the corrected pipeline (no unified
+  CLI exists yet — stated honestly, not invented), output structure,
+  reproducibility, limitations, a "pending publication" citation
+  placeholder, and licence information. `manuscript/v2/sections/
+  01_research_question.md` explicitly lists banned framings as
+  out-of-scope claims (no epsilon recommended, not an image classifier,
+  no clinical deployment claim, no Bagdasaryan-contradiction claim).
 
 ## L. Data ethics / governance documentation
 
@@ -540,12 +557,23 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   accidental data/secret commits.
 - **Tests required:** repository scan test (no data files, DBs, keys,
   credentials, or patient identifiers tracked by git).
-- **Status:** PLANNED (Phase 7). **Blocker note:** I have not yet been
-  given or located an authoritative local copy of BRSET's DUA text —
-  this must be sourced (from locally supplied documentation or the
-  official PhysioNet/BRSET page) before final ethics language is
-  written; until then, governance doc will explicitly mark this as
-  unverified rather than asserting terms.
+- **Status:** DONE. `docs/governance/data_access_and_ethics.md` created,
+  citing BRSET v1.0.2's actual PhysioNet listing (fetched and verified
+  2026-08-11, not assumed): required citation, PhysioNet Credentialed
+  Health Data License 1.5.0, credentialing/CITI-training/DUA
+  requirements, and the original UNIFESP IRB approval (CAAE
+  33842220.7.0000.5505) as reported by the dataset's own authors. Also
+  found and fixed, while verifying: the README's BRSET URL
+  (`physionet.org/content/brset/`) returned HTTP 404 — corrected to
+  `physionet.org/content/brazilian-ophthalmological/`, confirmed live.
+  Explicitly does not make a legal determination about this
+  repository's institutional-review obligations (Sec 4 of the doc).
+  Repository scan (`scripts/check_no_data_or_secrets.py`, 6 unit
+  tests) checks tracked files for data-directory paths, DB/key
+  extensions, and private-key-shaped content; run standalone in CI
+  and wired into `.pre-commit-config.yaml` for staged commits.
+  Confirmed clean against the actual repository (186 tracked files,
+  zero violations) as of this phase.
 
 ## Repository engineering (paths, config, environment, CI)
 
@@ -561,13 +589,34 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   builders.
 - **Tests required:** none besides CI itself; a grep-based check for
   absolute paths outside `$HOME`-relative config.
-- **Status:** IN PROGRESS. Phase 1 scaffolded
-  `brset_dp_pipeline/{config,data,privacy,models,evaluation,fairness,statistics,reporting,cli}/`
-  and `tests/{unit,integration,fixtures}/`; no path/config migration
-  performed yet (deferred to Phase 2+ as each module is built, per
-  "incremental migration" instruction — `experiment_e_full.py`'s
-  hardcoded path is untouched until it is superseded, not patched in
-  place, to avoid silently changing legacy-output provenance).
+- **Status:** DONE. `requirements.txt` pinned to exact installed
+  versions (was all `>=`, no lock file at all) and corrected to
+  include `scipy`/`python-docx`, which the legacy manuscript builders
+  import but which were entirely missing from the file.
+  `requirements-privacy.txt` (Track 1: `torch==2.11.0`,
+  `opacus==1.5.4`) and `requirements-dev.txt` (test/lint/type-check
+  tooling) kept separate so the synthetic CI path doesn't require a
+  torch install unless Track 1 is being exercised.
+  `.github/workflows/ci.yml`: dependency install, `black --check`,
+  `ruff check`, `mypy` (scoped to `brset_dp_pipeline/` via
+  `pyproject.toml`'s `explicit_package_bases`/`follow_imports=silent`
+  so frozen-legacy `src/` type errors don't block the corrected
+  package's check), `pytest tests/ -v`, a standalone hard-coded-
+  numeric-result scan of the manuscript builder, and a separate
+  secret/data-scan job — none require credentialed BRSET data.
+  `.pre-commit-config.yaml` wires `scripts/check_no_data_or_secrets.py`
+  to staged commits. All of `brset_dp_pipeline/`, `tests/`,
+  `manuscript/v2/build_manuscript_v2.py`, and `scripts/` pass `black
+  --check`, `ruff check`, and `mypy` with zero findings as of this
+  phase (3 real mypy findings were caught and fixed along the way —
+  an `ndarray`/`list` type-narrowing issue in `bootstrap.py`, a
+  heterogeneous dict-literal type inference issue in
+  `perturbation_runner.py`, and a missing `types-PyYAML` stub —
+  none were behavior bugs, all were real typing imprecision).
+  `experiment_e_full.py`'s hardcoded absolute path remains untouched
+  by design (frozen legacy, not patched in place, to avoid silently
+  changing legacy-output provenance) — the corrected pipeline never
+  hardcodes a machine path anywhere in `brset_dp_pipeline/`.
 
 ---
 
@@ -581,5 +630,5 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 | 4 — Formal DP track | **DONE** | Opacus DP-SGD (pinned `opacus==1.5.4`/`torch==2.11.0`) for linear + MLP architectures, fixed training-fold-independent bounds, per-fold delta rule, achieved-epsilon read from Opacus's own RDP accountant (no manual re-derivation), multiple independent noise seeds, non-private comparator. 17 new tests; full suite 92/92. `docs/methodology/privacy_threat_model.md` covers privacy unit, neighbouring-datasets definition, composition/model-release limitations, and explicitly forbids any "recommended epsilon" from this layer. Smoke-validated (not claimed) on real data (4,519-patient fold, achieved ε=1.993 for target 2.0). Surfaced a new open item: ~34% of real patients have a missing primary-feature value with no imputation strategy yet — flagged for Phase 8, not silently dropped without documentation. |
 | 5 — Perturbation robustness track | **DONE** | Relabeled "calibrated input-perturbation robustness" throughout via a `PRIVACY_TRACK_LABEL` constant; fixed RNG seed reuse (`derive_child_seed`, independent per fold/architecture/epsilon/mechanism/feature/replicate), bounds-derived sensitivity (reuses Track 1's `configs/feature_bounds.yaml`), and epsilon+delta composition (both split evenly across features, composed totals recorded and tested). Switched the Gaussian mechanism to diffprivlib's `GaussianAnalytic` after hitting a real `epsilon>1` restriction in the classic mechanism during test-writing. All four required architectures run. `docs/methodology/privacy_threat_model.md` Sec 11 documents the "no local-DP proof supplied" scope limit and forbids combining with Track 1. 17 new tests; full suite 109/109. |
 | 6 — Fairness and statistics | **DONE** | Exhaustive/mutually-exclusive fairness taxonomy (7 schemes incl. all required 2-/3-way intersections, prespecified min-N stability rule); full clinical metric set with graceful single-class degradation; sensitivity/FNR disparity as primary endpoints; demographics attached to shared-model predictions only after prediction; genuine inner-validation threshold selection (test-fold independence directly proven by label corruption); patient-level/hierarchical bootstrap; direct gap bootstrap (not CI subtraction); Holm/BH correction validated against statsmodels; p-values floored, never 0.0; TOST equivalence testing replacing the Friedman-as-invariance pattern. `docs/methodology/fairness_evaluation.md` and `statistical_analysis_plan.md` document all of it. 61 new tests; full suite 170/170. |
-| 7 — Reporting and repository presentation | PLANNED | Not started. |
+| 7 — Reporting and repository presentation | **DONE** | `manuscript/v2/` generated (not hand-typed) with PENDING Results/Conclusion, consistency-tested against fabricated result artifacts; README fully rewritten (removed all banned phrases, unverified award/affiliation claims, and the legacy Results section); `docs/governance/data_access_and_ethics.md` with PhysioNet-verified BRSET facts; fixed a corrupted LICENSE file (literal ANSI escape bytes) and a dead PhysioNet URL found while verifying; pinned `requirements*.txt` and added missing `scipy`/`python-docx` deps; CI workflow (lint/type-check/test/secret-scan, no BRSET dependency); pre-commit data/secret guard; all corrected code passes black/ruff/mypy with zero findings. 12 new tests; full suite 182/182. |
 | 8 — Real-data run | BLOCKED (by design, pending 1–7) | BRSET data confirmed locally present (`data/labels_brset.csv`, `databases/brset_*.db`), gitignored, not itself a blocker — gated on Phases 1–7 completing first, per operating rules. |
