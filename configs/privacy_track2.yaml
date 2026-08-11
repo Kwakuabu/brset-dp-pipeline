@@ -1,0 +1,21 @@
+# Track 2 (calibrated input-perturbation robustness) run configuration.
+# NOT a formal DP-SGD guarantee -- see
+# docs/methodology/privacy_threat_model.md Sec 11. Results under this
+# config must never be combined with a Track 1 privacy conclusion.
+schema_version: "1.0"
+
+architectures: [LogisticRegression, RandomForest, SVM, MLP]
+mechanisms: [laplace, gaussian]
+
+# Total (composed) epsilon per released training-feature vector, split
+# evenly across features under basic composition
+# (brset_dp_pipeline/privacy/perturbation.py).
+target_epsilons: [0.1, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75,
+                   2.0, 2.5, 3.0, 4.0, 5.0, 7.5, 10.0]
+target_delta: 1e-5
+
+# Independent noise replicates per (fold, architecture, epsilon,
+# mechanism) -- quantifies utility variability under perturbation.
+n_replicates: 5
+
+master_seed: 20260811
