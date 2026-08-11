@@ -1,0 +1,57 @@
+EXPERIMENT E (FULL PARITY) — INTERSECTIONAL FAIRNESS, ALL MODELS x MECHANISMS
+Generated: 2026-07-23 09:13:40 UTC
+==============================================================================
+
+SECTION 1: GROUP SIZES
+------------------------------------------------------------
+  8-way intersectional (sex x diabetes x age band):
+    G1: Male, Diabetic, Age<50: n=272  DR%=29.8%
+    G2: Male, Diabetic, Age>=50: n=673  DR%=35.7%
+    G3: Male, Non-Diabetic, Age<50: n=892  DR%=0.7%
+    G4: Male, Non-Diabetic, Age>=50: n=3,617  DR%=5.7%
+    G5: Female, Diabetic, Age<50: n=283  DR%=22.3%
+    G6: Female, Diabetic, Age>=50: n=1,151  DR%=23.7%
+    G7: Female, Non-Diabetic, Age<50: n=1,418  DR%=0.4%
+    G8: Female, Non-Diabetic, Age>=50: n=5,974  DR%=1.8%
+
+  6-way single-dimension (Experiment C style, recomputed at matched grid):
+    Male_NonDiabetic: n=4,509  DR%=4.7%
+    Male_Diabetic: n=945  DR%=34.0%
+    Female_NonDiabetic: n=7,392  DR%=1.5%
+    Female_Diabetic: n=1,434  DR%=23.4%
+    Age_under_50: n=2,865  DR%=5.4%
+    Age_over_60: n=7,797  DR%=6.5%
+
+SECTION 2: UNDERESTIMATION PERCENTAGE BY MODEL x MECHANISM (mean over ε grid)
+------------------------------------------------------------
+  Model                Mechanism   Mean gap_8  Mean gap_6  Mean underest.%
+  LogisticRegression   laplace         0.3906      0.3176            22.97
+  LogisticRegression   gaussian        0.4150      0.3180            30.50
+  RandomForest         laplace         0.2641      0.2497            15.18
+  RandomForest         gaussian        0.1850      0.1087           116.53
+  SVM                  laplace         0.2821      0.2661            18.46
+  SVM                  gaussian        0.2173      0.2943           -24.12
+  MLP                  laplace         0.1520      0.1658             5.90
+  MLP                  gaussian        0.1546      0.0923           115.95
+
+  Overall mean underestimation across all models x mechanisms: 37.67%
+  Range across models x mechanisms: [-24.12%, 116.53%]
+  LogisticRegression + Laplace only (original claim basis): 22.97%
+
+SECTION 3: GAP-INVARIANCE (FRIEDMAN TEST) BY MODEL x MECHANISM — 8-GROUP
+------------------------------------------------------------
+  LogisticRegression   gaussian   chi2=17.43  p=0.293814  -> INVARIANT  | slope=0.000113  p=0.1119
+  LogisticRegression   laplace    chi2=18.4982  p=0.237381  -> INVARIANT  | slope=3.6e-05  p=0.0
+  MLP                  gaussian   chi2=110.7953  p=0.0  -> SIGNIFICANT VARIATION  | slope=0.006043  p=0.0001
+  MLP                  laplace    chi2=118.0987  p=0.0  -> SIGNIFICANT VARIATION  | slope=0.0215  p=0.0
+  RandomForest         gaussian   chi2=77.6938  p=0.0  -> SIGNIFICANT VARIATION  | slope=0.010947  p=0.0
+  RandomForest         laplace    chi2=78.4816  p=0.0  -> SIGNIFICANT VARIATION  | slope=0.013263  p=0.0038
+  SVM                  gaussian   chi2=113.3065  p=0.0  -> SIGNIFICANT VARIATION  | slope=0.025236  p=0.0015
+  SVM                  laplace    chi2=100.1586  p=0.0  -> SIGNIFICANT VARIATION  | slope=0.016393  p=0.0443
+
+SECTION 4: GENERALIZATION VERDICT
+------------------------------------------------------------
+  The underestimation effect VARIES substantially across model architectures (spread = 140.7 percentage points) — this should be reported as model-dependent, not a universal finding, unless a strong non-LR-specific pattern is visible.
+
+==============================================================================
+END OF SUMMARY

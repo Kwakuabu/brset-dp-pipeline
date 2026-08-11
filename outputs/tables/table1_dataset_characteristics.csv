@@ -1,0 +1,17 @@
+Characteristic,Value,Notes
+Total records (post quality filter),"14,280",Adequate quality only
+DR Negative (Grade 0),"13,296 (93.1%)",No diabetic retinopathy
+DR Grade 1,143 (1.0%),Mild NPDR
+DR Grade 2,405 (2.8%),Moderate NPDR
+DR Grade 3,75 (0.5%),Severe NPDR
+DR Grade 4,361 (2.5%),Proliferative DR
+DR Positive (any grade),984 (6.9%),Primary outcome
+Diabetic patients,"2,379 (16.7%)",Secondary outcome
+Female,"8,826",
+Male,"5,454",
+Mean age (imputed),58.1 years,Stratified median imputation
+Features used,16,Post de-identification
+Privacy budget max (ε),200.0,Architectural limit
+DP mechanism tested,"Laplace, Gaussian",diffprivlib v0.6
+CV strategy,5×5 Repeated Stratified K-Fold,25 folds per config
+Bootstrap CI resamples,"2,000",95% percentile CI

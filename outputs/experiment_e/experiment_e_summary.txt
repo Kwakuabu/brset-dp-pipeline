@@ -1,0 +1,47 @@
+EXPERIMENT E — INTERSECTIONAL FAIRNESS ANALYSIS SUMMARY
+Generated: 2026-06-28 09:16:36 UTC
+======================================================================
+
+SECTION 1: INTERSECTIONAL GROUP SIZES
+--------------------------------------------------
+  G1: Male, Diabetic, Age<50: n=272  DR%=29.8%
+  G2: Male, Diabetic, Age≥50: n=673  DR%=35.7%
+  G3: Male, Non-Diabetic, Age<50: n=892  DR%=0.7%
+  G4: Male, Non-Diabetic, Age≥50: n=3,617  DR%=5.7%
+  G5: Female, Diabetic, Age<50: n=283  DR%=22.3%
+  G6: Female, Diabetic, Age≥50: n=1,151  DR%=23.7%
+  G7: Female, Non-Diabetic, Age<50: n=1,418  DR%=0.4%
+  G8: Female, Non-Diabetic, Age≥50: n=5,974  DR%=1.8%
+
+  Total records: 14,280
+  Records excluded (missing group variables): 0
+  Groups excluded (n<50): None
+
+SECTION 2: KEY FINDINGS AT ε=2.0
+--------------------------------------------------
+  Highest macro F1: G1: Male, Diabetic, Age<50
+    F1 = 0.9301  95% CI [0.9198, 0.9399]
+  Lowest macro F1:  G7: Female, Non-Diabetic, Age<50
+    F1 = 0.5396  95% CI [0.5190, 0.5642]
+  Intersectional fairness gap: 0.3905  95% CI [0.3556, 0.4209]
+
+SECTION 3: GAP INVARIANCE TEST
+--------------------------------------------------
+  Friedman test: χ²_F = 8.5393  p = 0.201191
+  Result: INVARIANT across ε levels (α = 0.05)
+  Linear regression: slope = +3.4000e-05  p = 0.0016
+
+SECTION 4: MANUSCRIPT PARAGRAPH
+--------------------------------------------------
+Experiment E extended the subgroup fairness analysis (Experiment C) to a full three-way intersectional decomposition by sex, diabetes status, and age band, yielding eight mutually exclusive demographic subgroups. All eight groups met the minimum sample threshold (n ≥ 50); sample sizes ranged from 272 (G1: Male, Diabetic, Age<50) to 5,974 (G8: Female, Non-Diabetic, Age≥50). Under Logistic Regression with Laplace mechanism at ε = 2.0, G1: Male, Diabetic, Age<50 achieved the highest macro F1 (F1 = 0.9301, 95% CI [0.9198, 0.9399]), consistent with the higher diabetic retinopathy prevalence in this group facilitating more discriminative learning. Conversely, G7: Female, Non-Diabetic, Age<50 achieved the lowest macro F1 (F1 = 0.5396, 95% CI [0.5190, 0.5642]), reflecting the near-zero DR prevalence in this subpopulation. The resulting intersectional fairness gap at ε = 2.0 was 0.3905 (95% CI [0.3556, 0.4209]). A Friedman test on the 8 × 7 (group × privacy budget) F1 matrix indicated that group performance was invariant across ε levels (χ²_F = 8.54, p = 0.2012), replicating the gap-invariance finding of Experiment C and confirming that differential privacy does not systematically alter the intersectional fairness structure of the model.
+
+SECTION 5: DATA QUALITY NOTES
+--------------------------------------------------
+  Full-dataset LR baseline (this run): 0.6856
+  Expected (Experiment A v3):           0.6856
+  Difference: 0.0000 (OK)
+
+  Groups G3 and G7 (Non-Diabetic, Age<50) have very low DR prevalence (<1%), which may produce near-zero macro F1 scores in some folds. These results are reported as-is; they reflect the genuine clinical challenge of detecting rare events in low-risk subpopulations.
+
+======================================================================
+END OF SUMMARY

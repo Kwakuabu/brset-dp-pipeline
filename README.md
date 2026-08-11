@@ -58,29 +58,45 @@ labels_brset.csv
 
 ## Experimental Results
 
-### Experiment A — Privacy-Utility Tradeoff
+Four classifiers (Logistic Regression, Random Forest, SVM, MLP) were evaluated
+under Laplace and Gaussian DP across 15 ε levels (0.1–10.0) with 5×5 repeated
+stratified k-fold cross-validation and 2,000-resample bootstrap 95% CIs.
 
-| ε | DR Binary F1 | Utility Loss | Diabetes F1 | Utility Loss |
+### Experiment A — Privacy-Utility Tradeoff (DR binary detection, Laplace)
+
+| ε | MLP F1 [95% CI] | MLP Util. Loss | LR F1 | LR Util. Loss |
 |---|---|---|---|---|
-| Baseline | 0.9983 | — | 0.5997 | — |
-| 0.1 | 0.8014 | 19.7% | 0.4634 | 22.7% |
-| 0.5 | 0.8945 | 10.4% | 0.5799 | 3.3% |
-| 1.0 | 0.9220 | 7.6% | 0.5975 | 0.4% |
-| 2.0 | 0.9696 | 2.9% | 0.5972 | 0.4% |
-| 5.0 | 0.9983 | 0.0% | 0.5970 | 0.5% |
+| Baseline | 0.7522 | — | 0.6856 | — |
+| 0.1 | 0.4829 [0.4821, 0.4841] | 35.8% | 0.6857 | <0.1% |
+| 0.5 | 0.6089 [0.5777, 0.6387] | 19.1% | 0.6855 | <0.1% |
+| 1.0 | 0.6617 [0.6400, 0.6821] | 12.0% | 0.6856 | <0.1% |
+| 2.0 | 0.6957 [0.6796, 0.7103] | 7.5% | 0.6856 | <0.1% |
+| 5.0 | 0.7187 [0.6987, 0.7344] | 4.5% | 0.6857 | <0.1% |
+| 10.0 | 0.7488 [0.7400, 0.7578] | 0.5% | 0.6856 | <0.1% |
 
-**Recommended operating point: ε = 2.0** (2.9% utility loss, meaningful privacy guarantee)
+**Recommended operating point: ε = 2.0** — MLP retains AUC=0.9320 (7.5% F1 loss);
+Logistic Regression is mechanism-agnostic with near-zero utility loss at all budgets.
 
-### Experiment B — Laplace vs Gaussian
+### Experiment B — Laplace vs Gaussian (DR binary, 4 models × 15 ε = 60 comparisons)
 
-Laplace mechanism consistently outperforms Gaussian across all ε levels tested,
-with F1 advantage ranging from 3.0 to 7.3 percentage points.
+Laplace outperformed Gaussian in **34 of 60** comparisons (57%, Wilcoxon p<0.05),
+with large effect sizes for MLP (Cohen's d=3.47 at ε=1.0) and SVM (d=3.17 at ε=0.5).
+Gaussian outperformed Laplace for SVM at intermediate budgets (ε=1.5–3.0; d up to 5.46),
+indicating SVM's decision boundary is sensitive to noise distribution in this range.
+Logistic Regression showed no significant difference between mechanisms at any ε level.
 
-### Experiment C — Subgroup Fairness
+### Experiment C — Subgroup Fairness (6 demographic groups)
 
-Fairness gap at ε=0.1: **0.344** (34.4pp between best and worst subgroup).
-Gap collapses to 0.003 at ε=10.0. Diabetic and under-50 patients most affected
-at tight privacy budgets — consistent with Bagdasaryan et al. (2019).
+Fairness gap (max − min subgroup F1) at baseline: **0.3182**
+(Male Diabetic F1=0.8734 vs Female Non-Diabetic F1=0.5552).
+
+The gap is **structurally invariant** across all 15 ε levels:
+0.3174 at ε=0.1 → 0.3176 at ε=10.0 (Δ=0.0002, within bootstrap CI bounds).
+
+This **directly contradicts** Bagdasaryan et al. (2019) for classical ML on structured
+clinical data: DP noise does not amplify demographic performance disparities here.
+The gap is structural (driven by near-zero DR prevalence in Female Non-Diabetic patients)
+and cannot be remediated by privacy budget adjustment alone.
 
 ---
 

@@ -1,0 +1,54 @@
+ACI SUBMISSION PACKAGE MANIFEST
+Target venue: Applied Clinical Informatics (ACI, Thieme)
+Generated: 2026-08-07
+======================================================================
+
+FILES
+----------------------------------------------------------------------
+  manuscript_aci_final.docx     2,407,772 bytes
+  title_page.docx                  36,893 bytes
+  cover_letter.docx                37,476 bytes
+  Figure1.png                     375,409 bytes
+  Figure2.png                     464,934 bytes
+  Figure3.png                     830,629 bytes
+  Figure4.png                     222,556 bytes
+  Figure5.png                     122,207 bytes
+  Figure6.png                     168,153 bytes
+  Figure7.png                     476,501 bytes
+
+ACI SUBMISSION CHECKLIST
+----------------------------------------------------------------------
+1. Blinded main manuscript file, no author/affiliation in body
+   PASS — verified programmatically, zero matches for author name, affiliation, or email anywhere in manuscript_aci_final.docx body or tables.
+
+2. Structured abstract under word limit (<300 words)
+   PASS — 298 words (Background/Methods/Results/Conclusions format).
+
+3. Prose body under 5,000 words (excl. tables, figures, references)
+   PASS — 3,215 words, Background through Conclusions.
+
+4. References in AMA style, numbered by order of first citation
+   PASS — 9 references, in-text superscript citations 1-9 all present and matched one-to-one to the reference list. Citation details were checked against publisher/DOI records at build time (JAMA, PLOS Digital Health, TCC/Springer LNCS, IEEE CSF, ACM CCS, arXiv, NeurIPS, Science, Annals of Internal Medicine); reconfirm against PubMed/CrossRef before submission as a final check.
+
+5. All in-text figure/table callouts match provided files
+   PASS — 7 '[Figure N near here]' placeholders in body, 7 corresponding standalone Figure1.png-Figure7.png files, extracted in figure-number order from the original embedded images. 7 tables (Table 1-7) render inline in the manuscript body with intact headers/data.
+
+6. Separate title page with full author/affiliation/contact details
+   PASS — title_page.docx. Corresponding-author contact line is a placeholder ([INSERT EMAIL/ADDRESS]) pending author input.
+
+7. Cover letter addressing novelty, originality, funding/COI
+   PASS — cover_letter.docx. Funding/COI line is a placeholder ([CONFIRM WITH AUTHOR]) pending author confirmation — not assumed as 'none' per instruction.
+
+8. Ethics/consent and data-availability statements present in body
+   PASS — Declarations section retained from source manuscript: secondary analysis of de-identified BRSET data under PhysioNet credentialed access; no additional IRB approval required; data available via PhysioNet under credentialed access.
+
+9. Competing interests statement present
+   PASS — 'The author declares no competing interests' (Declarations section of manuscript body). Note this is a separate statement from the cover letter's funding/COI line, which is left as a placeholder for author confirmation.
+
+======================================================================
+OUTSTANDING ITEMS REQUIRING AUTHOR ACTION BEFORE SUBMISSION
+----------------------------------------------------------------------
+1. title_page.docx — replace [INSERT EMAIL/ADDRESS] with actual corresponding-author contact details.
+2. cover_letter.docx — replace [CONFIRM WITH AUTHOR] with the actual funding source (or a no-funding statement) and any competing interests.
+3. Verify the 9 AMA reference entries against PubMed/CrossRef/DOI records before upload; bibliographic details were assembled from live search verification at build time but were not cross-checked against ACI's own reference-formatting house style.
+4. Confirm ACI's specific figure file-format/resolution requirements (current PNGs are the exported chart images embedded in the prior BMC-formatted draft; re-export at higher DPI if ACI requires print-resolution TIFF/EPS).

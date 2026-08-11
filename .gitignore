@@ -1,6 +1,10 @@
 # ── Patient data — NEVER commit ──────────────────────────────
 data/
 databases/
+backups/
+
+# ── Office lock/temp files ────────────────────────────────────
+~$*.docx
 
 # ── Encryption keys ───────────────────────────────────────────
 config/.encryption_key
