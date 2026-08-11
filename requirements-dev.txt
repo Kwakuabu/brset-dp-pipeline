@@ -4,3 +4,4 @@
 # framework, e.g. Opacus) is completed in Phase 4/7 — see
 # docs/audit/remediation_plan.md.
 pytest==9.0.2
+statsmodels==0.14.5  # reference-value validation for Holm/BH multiplicity correction
