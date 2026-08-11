@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""Builds the new BRSET DP/fairness manuscript with inline figures/tables."""
+"""
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 7. Contains hard-coded numeric
+results as literal manuscript prose (see
+docs/audit/current_methodology_audit.md Sec 3.11) and reads from
+outputs/figures, outputs/experiment_e_full paths that Phase 1
+relocated to outputs/legacy_pre_methodology_v2/ (this script will
+therefore fail to find its inputs if run as-is, by design -- it must
+not be patched to point at the new legacy path and re-run, since its
+numbers are already frozen/superseded). The corrected manuscript
+source is manuscript/v2/.
+
+Builds the new BRSET DP/fairness manuscript with inline figures/tables.
+"""
 import pandas as pd
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor

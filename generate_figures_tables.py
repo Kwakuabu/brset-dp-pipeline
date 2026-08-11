@@ -1,4 +1,10 @@
 """
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 7 -- reads directly from
+databases/brset_analytics.db tables produced by the frozen-legacy
+src/dp/dp_engine_v2.py / experiment_e_full.py. The corrected
+manuscript source is manuscript/v2/.
+
 BRSET DP Pipeline — Publication Figures & Tables Generator
 ===========================================================
 Reads completed experiment results from brset_analytics.db

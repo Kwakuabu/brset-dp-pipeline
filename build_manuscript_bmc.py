@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
-"""Builds the BRSET DP/fairness manuscript for BMC Medical Informatics and
+"""
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 7 -- same defects as build_manuscript.py
+(hard-coded results, reads from pre-Phase-1 output paths). The
+corrected manuscript source is manuscript/v2/.
+
+Builds the BRSET DP/fairness manuscript for BMC Medical Informatics and
 Decision Making. No citation numbers or reference list -- claims needing a
-source are marked in red for the author to fill in with their own search."""
+source are marked in red for the author to fill in with their own search.
+"""
 import pandas as pd
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor

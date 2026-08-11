@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 7. Reads from pre-Phase-1 output
+paths that Phase 1 relocated to outputs/legacy_pre_methodology_v2/.
+The corrected manuscript source is manuscript/v2/.
+
 Generate all publication-ready tables and figures for JBI manuscript:
   "Privacy-Utility-Fairness in Ophthalmological Machine Learning"
 
