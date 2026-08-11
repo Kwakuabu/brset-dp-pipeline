@@ -1,0 +1,93 @@
+# Declared, training-fold-independent bounds for every feature in the
+# Track 1 (formal DP-SGD) primary combined_leakage_free feature set.
+#
+# Problem D requirement: "Bound or clip every continuous input using
+# bounds defined independently of the private fold wherever possible
+# ... Prefer predetermined clinically defensible ranges or robust
+# public bounds." None of the values below are derived from any
+# particular training fold's observed min/max -- each comes from the
+# field's own DEFINITIONAL range (how it is constructed in
+# src/transform/transformer.py / brset_dp_pipeline/data/patient_table.py),
+# which is public information about the encoding, not private data
+# statistics. See docs/methodology/privacy_threat_model.md Sec 3.
+#
+# brset_dp_pipeline/privacy/bounds.py loads this file and performs
+# min-max scaling to [0, 1] using these FIXED bounds (with post-hoc
+# clipping for any value outside range -- clipping does not use fold
+# statistics either).
+
+schema_version: "1.0"
+
+features:
+  patient_age_scaled:
+    min: 0.0
+    max: 1.0
+    source: "Already scaled by transformer.py Step 6 as patient_age_imputed.clip(0,100)/100.0 -- the [0,1] bound is definitional, not observed."
+
+  has_hypertension:
+    min: 0.0
+    max: 1.0
+    source: "Binary indicator by construction."
+  has_hypothyroidism:
+    min: 0.0
+    max: 1.0
+    source: "Binary indicator by construction."
+  has_hypercholesterolemia:
+    min: 0.0
+    max: 1.0
+    source: "Binary indicator by construction."
+  insuline_binary:
+    min: 0.0
+    max: 1.0
+    source: "Binary indicator by construction."
+
+  n_non_dr_diagnoses:
+    min: 0.0
+    max: 12.0
+    source: "Sum of 12 per-code any-eye-positive binary indicators (DIAG_COLS minus diabetic_retinopathy) -- range is definitional (0..12), not observed."
+
+  vessels:
+    min: 0.0
+    max: 2.0
+    source: "Patient-level mean of a per-eye code observed to take values in {1,2} (raw BRSET encoding); [0,2] is the encompassing definitional range for a 1-4-eye mean, not a per-fold observed bound."
+  macula:
+    min: 0.0
+    max: 2.0
+    source: "Same code family as vessels; see vessels."
+  focus:
+    min: 0.0
+    max: 2.0
+    source: "Patient-level mean of a per-eye code observed to take values in {0,1,2}."
+  illumination:
+    min: 0.0
+    max: 2.0
+    source: "Same code family as vessels (source column Illuminaton); see vessels."
+  image_field:
+    min: 0.0
+    max: 2.0
+    source: "Same code family as vessels; see vessels."
+  artifacts:
+    min: 0.0
+    max: 2.0
+    source: "Same code family as vessels; see vessels."
+  optic_disc_int:
+    min: 0.0
+    max: 2.0
+    source: "Raw optic_disc is categorical with observed values {'1','2','bv'} ('bv' recoded to NaN); numeric range after coercion is {1,2}, same code family as vessels -- [0,2] used for consistency with sibling image-quality fields."
+
+  camera_binary:
+    min: 0.0
+    max: 1.0
+    source: "Binary indicator by construction."
+
+limitation: >
+  The image-quality/anatomical fields (vessels, macula, focus,
+  illumination, image_field, artifacts, optic_disc_int) share the same
+  open caveat as docs/methodology/patient_unit_definition.md Sec 3.3:
+  the semantic DIRECTION of the raw 1/2 codes (which value denotes
+  "adequate" vs "inadequate") is not independently verified against an
+  authoritative BRSET data dictionary in this repository. The bound
+  declared here is a structural range (values definitely fall within
+  it), which is independent of that open semantic question, but the
+  semantic question itself is unresolved and should be checked before
+  any real-data Track 1 result is presented as a clinical finding.

@@ -1,0 +1,8 @@
+# Track 1 (formal DP-SGD) dependencies, pinned exact per repository
+# engineering requirements ("Pin the exact version"). Installed on top
+# of requirements.txt. Kept separate from the base requirements so
+# Track 2 / legacy sklearn workflows and CI's synthetic smoke test do
+# not require a torch install unless Track 1 is actually being run.
+torch==2.11.0
+opacus==1.5.4
+PyYAML==6.0.2
