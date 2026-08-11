@@ -201,7 +201,9 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 
 - **Affected files:** `src/dp/dp_engine_v2.py`
   (`inject_dp_noise`), `experiment_e_full.py`; new:
-  `brset_dp_pipeline/privacy/perturbation.py`
+  `brset_dp_pipeline/privacy/perturbation.py`,
+  `brset_dp_pipeline/privacy/perturbation_runner.py`,
+  `configs/privacy_track2.yaml`
 - **Scientific consequence:** results currently called "DP-trained
   models" are actually LR/RF/SVM/MLP fit on noise-perturbed
   standardized features with a documented same-seed-per-feature bug —
@@ -218,9 +220,38 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 - **Tests required:** different seeds ⇒ different noise draws per
   feature (this directly tests the confirmed bug); same master seed ⇒
   full reproducibility; composition accounting test.
-- **Status:** PLANNED (Phase 5). Phase 1 added a regression test
-  proving the current same-seed-per-feature bug on synthetic zero
-  input.
+- **Status:** DONE (synthetic-validated). Relabeled throughout as
+  "calibrated input-perturbation robustness" (`PRIVACY_TRACK_LABEL =
+  "track2_perturbation_robustness"` constant, never a free-text string
+  chosen per call site — mechanically prevents drift back to "DP-
+  trained"). `derive_child_seed()` (hash of master seed + fold +
+  architecture + epsilon + mechanism + feature + replicate) gives every
+  feature its own independent noise stream —
+  `test_no_two_features_ever_share_a_seed_within_one_call` disproves
+  the exact bug `test_inject_dp_noise_reuses_seed_across_features`
+  (Phase 1) documented. Sensitivity is now derived from the same fixed,
+  declared bounds Track 1 uses (`configs/feature_bounds.yaml`) rather
+  than assigned `1.0` to unbounded standardized data. Epsilon AND delta
+  are both split evenly across features (basic composition) — the
+  legacy code only split epsilon and silently passed the full delta to
+  every per-feature Gaussian mechanism, meaning the true composed delta
+  was `n_features×` the nominal value and was never reported;
+  `composed_epsilon`/`composed_delta` are now recorded per row and
+  tested to equal the requested total. **Found and fixed a real bug
+  during test-writing, not just the pre-specified ones:** diffprivlib's
+  classic `Gaussian` mechanism refuses `epsilon > 1` (its tail-bound
+  proof requires it); once epsilon is split across few features this
+  is hit in practice, not hypothetically — switched to diffprivlib's
+  `GaussianAnalytic` (exact calibration, valid for any epsilon > 0),
+  documented in `docs/methodology/privacy_threat_model.md` Sec 11 and
+  covered by
+  `test_gaussian_mechanism_handles_high_per_feature_epsilon_without_error`.
+  All four required architectures (LogisticRegression, RandomForest,
+  SVM, MLP — `get_track2_models()`) run successfully. `docs/
+  methodology/privacy_threat_model.md` Sec 11 states explicitly that no
+  complete formal local-DP proof is supplied, that basic (not RDP)
+  composition is used, and that Track 2 results must never be combined
+  with a Track 1 conclusion. 17 new tests; full suite 109/109.
 
 ## E. Fairness definitions overlap / non-exhaustive / age gap
 
@@ -471,7 +502,7 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 | 2 — Patient-level dataset & leakage controls | **DONE** | `patient_group_id` retained through `transformer.py` (salted, grouping-only, enforced by `assert_no_leakage`); one-row-per-patient table builder (`brset_dp_pipeline/data/patient_table.py`) with documented aggregation rules (`docs/methodology/patient_unit_definition.md`); `n_diagnoses` -> `n_non_dr_diagnoses` leakage fix; machine-readable feature provenance registry (`configs/feature_provenance.csv`); hard patient-overlap check (`brset_dp_pipeline/evaluation/patient_overlap.py`); legacy `dp_engine.py`/`dp_engine_v2.py`/`experiment_e.py`/`experiment_e_full.py` marked with LEGACY banners. 27 new tests, all passing; full suite 50/50. Smoke-validated (not a claimed result) against real local data (8,524 patients, leakage-free 14-feature matrix passes `assert_no_leakage`). Not yet wired into a fold generator (Phase 3). |
 | 3 — Correct evaluation foundation | **DONE** | Persisted/versioned patient-level outer folds (`evaluation/folds.py`, `StratifiedGroupKFold`, independent per-repeat seeds); train-only preprocessing (`evaluation/preprocessing.py`); shared one-model-per-fold harness (`evaluation/oof_runner.py`) with expected-exception-only handling, per-fold logging, and hard abort on zero valid folds; run provenance + deterministic run ID + full run-artifact persistence (`evaluation/provenance.py`, `config/run_config.py`, `evaluation/run_io.py`). 25 new tests; full suite 75/75. Mechanically proves the Problem A shared-model precondition (not yet the fairness metrics themselves — Phase 6). |
 | 4 — Formal DP track | **DONE** | Opacus DP-SGD (pinned `opacus==1.5.4`/`torch==2.11.0`) for linear + MLP architectures, fixed training-fold-independent bounds, per-fold delta rule, achieved-epsilon read from Opacus's own RDP accountant (no manual re-derivation), multiple independent noise seeds, non-private comparator. 17 new tests; full suite 92/92. `docs/methodology/privacy_threat_model.md` covers privacy unit, neighbouring-datasets definition, composition/model-release limitations, and explicitly forbids any "recommended epsilon" from this layer. Smoke-validated (not claimed) on real data (4,519-patient fold, achieved ε=1.993 for target 2.0). Surfaced a new open item: ~34% of real patients have a missing primary-feature value with no imputation strategy yet — flagged for Phase 8, not silently dropped without documentation. |
-| 5 — Perturbation robustness track | PLANNED | Not started. |
+| 5 — Perturbation robustness track | **DONE** | Relabeled "calibrated input-perturbation robustness" throughout via a `PRIVACY_TRACK_LABEL` constant; fixed RNG seed reuse (`derive_child_seed`, independent per fold/architecture/epsilon/mechanism/feature/replicate), bounds-derived sensitivity (reuses Track 1's `configs/feature_bounds.yaml`), and epsilon+delta composition (both split evenly across features, composed totals recorded and tested). Switched the Gaussian mechanism to diffprivlib's `GaussianAnalytic` after hitting a real `epsilon>1` restriction in the classic mechanism during test-writing. All four required architectures run. `docs/methodology/privacy_threat_model.md` Sec 11 documents the "no local-DP proof supplied" scope limit and forbids combining with Track 1. 17 new tests; full suite 109/109. |
 | 6 — Fairness and statistics | PLANNED | Not started. |
 | 7 — Reporting and repository presentation | PLANNED | Not started. |
 | 8 — Real-data run | BLOCKED (by design, pending 1–7) | BRSET data confirmed locally present (`data/labels_brset.csv`, `databases/brset_*.db`), gitignored, not itself a blocker — gated on Phases 1–7 completing first, per operating rules. |
