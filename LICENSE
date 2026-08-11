@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 [0;36m[INPUT][0m Your full name (for README attribution): 
+Copyright (c) 2026 Silas Abudu
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -25,7 +25,9 @@ DATA NOTICE
 
 This repository contains no patient data. The BRSET dataset used in this
 research must be obtained independently via PhysioNet with appropriate
-credentialing: https://physionet.org/content/brset/
+credentialing: https://physionet.org/content/brazilian-ophthalmological/
+See docs/governance/data_access_and_ethics.md for verified access
+requirements, citation, and ethics provenance.
 
 Users are responsible for complying with all applicable data use agreements,
 institutional ethics requirements, and data protection regulations (HIPAA,
