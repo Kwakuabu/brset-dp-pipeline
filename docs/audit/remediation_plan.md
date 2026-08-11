@@ -30,17 +30,22 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   `model.fit` call precedes all subgroup metric computation for a
   given fold/config); no per-subgroup `.fit()` call exists in the
   fairness path except an explicitly labeled sensitivity analysis.
-- **Status:** IN PROGRESS (mechanics done in Phase 3, fairness metrics
-  still Phase 6). Phase 1 added a regression test
-  (`tests/unit/test_phase1_known_issues.py::test_experiment_e_full_group_folds_never_pool_across_groups`)
-  demonstrating the legacy anti-pattern using synthetic data. Phase 3's
-  `brset_dp_pipeline/evaluation/oof_runner.py` now provides the shared-
-  model harness itself — one model per fold, predictions for every
-  patient before demographics are attached
-  (`tests/integration/test_oof_runner.py::test_one_model_per_fold_covers_every_subgroup`)
-  — but subgroup metric computation, disparity estimates, and stable
-  fold-level storage of *fairness* results specifically are not yet
-  built; that is Phase 6.
+- **Status:** DONE (synthetic-validated). Phase 3's `oof_runner.py`
+  provides the shared-model harness (one model per fold, predictions
+  for every patient before demographics are attached). Phase 6 closes
+  the remaining piece: `brset_dp_pipeline/fairness/attach.py`
+  (`attach_group_labels`) merges demographic labels onto already-
+  produced predictions with no `.fit()` call anywhere in the module;
+  `brset_dp_pipeline/fairness/disparity.py`
+  (`compute_group_metrics`) computes every subgroup's metrics from
+  those shared, post-hoc-labeled predictions; fold-level predictions
+  already carry stable IDs (`patient_group_id`, `fold_id`, `config_id`
+  — Phase 3). Full chain tested end-to-end:
+  `tests/unit/test_attach.py`, `tests/unit/test_disparity.py`, plus
+  the Phase 3 mechanics test
+  (`tests/integration/test_oof_runner.py::
+  test_one_model_per_fold_covers_every_subgroup`). No per-subgroup
+  `.fit()` call exists anywhere in `brset_dp_pipeline/fairness/`.
 
 ## B. Patient-level leakage (no grouping key survives to modelling)
 
@@ -273,7 +278,23 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 - **Tests required:** exhaustiveness/mutual-exclusivity test per
   scheme (every patient assigned to exactly one group within a scheme);
   minimum-N rule enforcement test.
-- **Status:** PLANNED (Phase 6).
+- **Status:** DONE (synthetic-validated). `brset_dp_pipeline/fairness/
+  taxonomy.py` implements all seven schemes (`sex`, `age_band`,
+  `diabetes_status`, `sex_x_age`, `sex_x_diabetes`, `age_x_diabetes`,
+  `sex_x_age_x_diabetes`) as Cartesian products of exhaustive
+  single-dimension partitions; `assert_exhaustive_and_mutually_
+  exclusive` is a hard check, tested for all seven
+  (`tests/unit/test_taxonomy.py`, parametrized). `age_band` uses `<50
+  / 50-59 / 60+`, directly fixing the named ages-50-59-omitted bug
+  while keeping the legacy code's evident 50/60 thresholds — the
+  minimal change that makes the partition exhaustive
+  (`test_age_band_50_59_is_not_omitted`). `diabetes_status` carries an
+  explicit `is_protected_attribute_scheme=False` flag. `MIN_SUBGROUP_N
+  = 30`, `MIN_CLASS_N = 5` prespecified and enforced by
+  `subgroup_stability()`, which flags (never drops) unstable rows.
+  Structural-incomparability guidance (never compare gaps across
+  different schemes) documented in `docs/methodology/
+  fairness_evaluation.md` Sec 2.
 
 ## F. Fairness metrics limited to Macro-F1 gap
 
@@ -295,7 +316,30 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 - **Tests required:** threshold-selected-on-training-only test;
   single-class-subgroup graceful handling test; metric computation
   test against known-answer synthetic confusion matrices.
-- **Status:** PLANNED (Phase 6).
+- **Status:** DONE (synthetic-validated).
+  `brset_dp_pipeline/fairness/metrics.py` computes the complete
+  required set (sensitivity, specificity, FPR, FNR, PPV, NPV, balanced
+  accuracy, macro-F1, ROC-AUC, PR-AUC, Brier score, calibration
+  intercept/slope, ECE with declared fixed bins) with graceful `NaN`
+  degradation (not a crash) for non-estimable cases, verified against
+  hand-computed confusion matrices and a well-calibrated synthetic
+  reference (`tests/unit/test_metrics.py`, 8 tests).
+  `brset_dp_pipeline/fairness/disparity.py` computes
+  `demographic_parity_difference` (explicitly labeled descriptive),
+  `equal_opportunity_difference` (**primary** endpoint for this
+  screening task), `equalized_odds_difference`, and `max_min_gap`
+  restricted to `stable` groups (`tests/unit/test_disparity.py`, 7
+  tests). Threshold analysis: `brset_dp_pipeline/fairness/
+  thresholds.py` implements the default (0.5), a clinically motivated
+  target-sensitivity threshold, and a Youden threshold; **genuine**
+  train-only selection (not just documented policy) is implemented in
+  `brset_dp_pipeline/fairness/nested_threshold_runner.py` via a real
+  inner train/validation split inside each outer training fold, proven
+  test-fold-independent by directly corrupting the outer test fold's
+  labels and confirming the selected threshold is unchanged
+  (`tests/integration/test_nested_threshold_runner.py::
+  test_removing_test_fold_labels_cannot_change_selected_threshold`).
+  25 new tests across metrics/disparity/thresholds/attach/nested-runner.
 
 ## G. Cross-validation / evaluation design gaps
 
@@ -376,7 +420,30 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   gap-bootstrap test (vs. endpoint-subtraction, on a synthetic case
   where the two methods disagree); multiplicity-correction test;
   p-value-never-exactly-zero test.
-- **Status:** PLANNED (Phase 6).
+- **Status:** DONE (synthetic-validated).
+  `brset_dp_pipeline/statistics/bootstrap.patient_level_bootstrap`
+  resamples patients (all of a resampled patient's OOF rows — across
+  CV repeats and DP-noise replicates — travel together), tested
+  directly (`test_all_rows_for_a_patient_travel_together`).
+  `bootstrap_gap_directly` computes the max−min gap *within* each
+  replicate rather than subtracting separate CI endpoints, and its
+  point estimate is tested to equal the full-data direct gap exactly.
+  `brset_dp_pipeline/statistics/multiplicity.py`: `holm_correction`
+  and `benjamini_hochberg_correction` validated to `1e-10` against
+  `statsmodels.stats.multitest.multipletests` as an authoritative
+  reference implementation; `safe_p_value` floors at `1e-300`, tested
+  to never emit `0.0` even from `diffs=0` inputs.
+  `brset_dp_pipeline/statistics/equivalence.tost_equivalence_test`
+  implements TOST with a required (non-optional) prespecified margin
+  argument, replacing the legacy Friedman-non-significance-as-
+  invariance pattern; a dedicated test demonstrates that a
+  non-significant plain-difference scenario is NOT automatically
+  declared equivalent. 21 new tests
+  (`tests/unit/test_bootstrap.py`, `test_multiplicity.py`,
+  `test_equivalence.py`). Effect sizes: no drop-in `cohens_d` on raw
+  correlated fold scores is provided in the corrected statistics
+  module by design (Problem H.16) — see `docs/methodology/
+  statistical_analysis_plan.md` Sec 7.
 
 ## I. RDP/zCDP accounting unvalidated
 
@@ -428,7 +495,17 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
   the documented method exactly.
 - **Tests required:** CI code resamples patients, not aggregated fold
   means (direct unit test).
-- **Status:** PLANNED (Phase 6, delivered together with H).
+- **Status:** DONE for the mechanism; DEFERRED for the reporting
+  template. The resampling-patients-not-fold-means requirement is
+  satisfied and tested (Sec H above — no separate `uncertainty.py`
+  module was needed; `bootstrap.py` covers it directly).
+  `docs/methodology/statistical_analysis_plan.md` Sec 3 specifies the
+  estimand/unit-of-analysis/resampling-unit/N-patients/N-folds/N-
+  noise-reps reporting requirement and which OOF dataframe columns
+  (`repeat_idx`, `noise_seed`/`replicate_idx`) carry each uncertainty
+  source through to analysis. Applying this template to actual
+  generated tables/figures is Phase 7 (Reporting), since no
+  table/figure exists yet to apply it to.
 
 ## K. Clinical / scientific overclaiming in text
 
@@ -503,6 +580,6 @@ Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
 | 3 — Correct evaluation foundation | **DONE** | Persisted/versioned patient-level outer folds (`evaluation/folds.py`, `StratifiedGroupKFold`, independent per-repeat seeds); train-only preprocessing (`evaluation/preprocessing.py`); shared one-model-per-fold harness (`evaluation/oof_runner.py`) with expected-exception-only handling, per-fold logging, and hard abort on zero valid folds; run provenance + deterministic run ID + full run-artifact persistence (`evaluation/provenance.py`, `config/run_config.py`, `evaluation/run_io.py`). 25 new tests; full suite 75/75. Mechanically proves the Problem A shared-model precondition (not yet the fairness metrics themselves — Phase 6). |
 | 4 — Formal DP track | **DONE** | Opacus DP-SGD (pinned `opacus==1.5.4`/`torch==2.11.0`) for linear + MLP architectures, fixed training-fold-independent bounds, per-fold delta rule, achieved-epsilon read from Opacus's own RDP accountant (no manual re-derivation), multiple independent noise seeds, non-private comparator. 17 new tests; full suite 92/92. `docs/methodology/privacy_threat_model.md` covers privacy unit, neighbouring-datasets definition, composition/model-release limitations, and explicitly forbids any "recommended epsilon" from this layer. Smoke-validated (not claimed) on real data (4,519-patient fold, achieved ε=1.993 for target 2.0). Surfaced a new open item: ~34% of real patients have a missing primary-feature value with no imputation strategy yet — flagged for Phase 8, not silently dropped without documentation. |
 | 5 — Perturbation robustness track | **DONE** | Relabeled "calibrated input-perturbation robustness" throughout via a `PRIVACY_TRACK_LABEL` constant; fixed RNG seed reuse (`derive_child_seed`, independent per fold/architecture/epsilon/mechanism/feature/replicate), bounds-derived sensitivity (reuses Track 1's `configs/feature_bounds.yaml`), and epsilon+delta composition (both split evenly across features, composed totals recorded and tested). Switched the Gaussian mechanism to diffprivlib's `GaussianAnalytic` after hitting a real `epsilon>1` restriction in the classic mechanism during test-writing. All four required architectures run. `docs/methodology/privacy_threat_model.md` Sec 11 documents the "no local-DP proof supplied" scope limit and forbids combining with Track 1. 17 new tests; full suite 109/109. |
-| 6 — Fairness and statistics | PLANNED | Not started. |
+| 6 — Fairness and statistics | **DONE** | Exhaustive/mutually-exclusive fairness taxonomy (7 schemes incl. all required 2-/3-way intersections, prespecified min-N stability rule); full clinical metric set with graceful single-class degradation; sensitivity/FNR disparity as primary endpoints; demographics attached to shared-model predictions only after prediction; genuine inner-validation threshold selection (test-fold independence directly proven by label corruption); patient-level/hierarchical bootstrap; direct gap bootstrap (not CI subtraction); Holm/BH correction validated against statsmodels; p-values floored, never 0.0; TOST equivalence testing replacing the Friedman-as-invariance pattern. `docs/methodology/fairness_evaluation.md` and `statistical_analysis_plan.md` document all of it. 61 new tests; full suite 170/170. |
 | 7 — Reporting and repository presentation | PLANNED | Not started. |
 | 8 — Real-data run | BLOCKED (by design, pending 1–7) | BRSET data confirmed locally present (`data/labels_brset.csv`, `databases/brset_*.db`), gitignored, not itself a blocker — gated on Phases 1–7 completing first, per operating rules. |
