@@ -1,0 +1,33 @@
+# Track 1 (formal DP-SGD, Opacus) run configuration.
+# Pinned dependency versions: see requirements-privacy.txt
+# (torch==2.11.0, opacus==1.5.4).
+schema_version: "1.0"
+
+architectures: [logistic, mlp]
+mlp_hidden_size: 16
+
+epochs: 10
+batch_size: 32
+max_grad_norm: 1.0
+
+# delta is NOT fixed here -- it is computed per fold from n_train via
+# brset_dp_pipeline.privacy.dpsgd_runner.compute_delta (delta = 1 / (10
+# * n_train)), because n_train varies by fold/repeat. See
+# docs/methodology/privacy_threat_model.md Sec 4.
+delta_rule: "1 / (10 * n_train_patients)"
+
+# Target epsilons swept per fold. No single value here is a
+# "recommendation" -- see docs/methodology/privacy_threat_model.md
+# Sec 7 on why an operating-point choice is deferred to Phase 6/7 and
+# must follow a prespecified utility/fairness criterion.
+target_epsilons: [1.0, 2.0, 4.0, 8.0]
+
+# Independent DP noise seeds per fold, per architecture, per epsilon.
+# These characterize UTILITY variability under a FIXED formal privacy
+# guarantee -- achieved_epsilon is a property of the mechanism's
+# parameters (noise multiplier, sampling rate, steps), not of any
+# particular noise draw, and is identical across these seeds for a
+# given (target_epsilon, epochs, batch_size, n_train) configuration.
+noise_seeds: [1001, 1002, 1003]
+
+accountant: rdp
