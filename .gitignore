@@ -1,7 +1,9 @@
 # ── Patient data — NEVER commit ──────────────────────────────
-data/
-databases/
-backups/
+# Anchored to repo root: unanchored "data/"/"databases/" would also
+# match legitimate package subdirectories like brset_dp_pipeline/data/.
+/data/
+/databases/
+/backups/
 
 # ── Office lock/temp files ────────────────────────────────────
 ~$*.docx
