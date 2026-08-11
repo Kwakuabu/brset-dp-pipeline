@@ -1,0 +1,340 @@
+# Remediation Plan
+
+Maps every issue in `docs/audit/current_methodology_audit.md` to
+affected files, scientific consequence, proposed correction, required
+tests, and status. Status is updated at the end of every phase; this
+file is the single source of truth for "is X actually fixed yet."
+
+Status values: `PLANNED` (not started) · `IN PROGRESS` · `DONE
+(synthetic-validated)` · `DONE (real-data-validated)` · `BLOCKED`.
+
+---
+
+## A. Fairness trains a separate model per subgroup
+
+- **Affected files:** `experiment_e_full.py`, `experiment_e.py`
+  (to be replaced); new: `brset_dp_pipeline/fairness/`,
+  `brset_dp_pipeline/evaluation/`
+- **Scientific consequence:** reported "fairness gaps" reflect
+  differences between independently trained, differently-sized models,
+  not the behavior of one deployed model — invalidates every fairness
+  claim in the current manuscript.
+- **Proposed correction:** one model per (outer fold × architecture ×
+  privacy config × seed) fit on the full population training split;
+  predict on the full population test split; attach demographic
+  attributes to predictions *after* prediction; compute subgroup
+  metrics from those shared predictions. Persist fold-level predictions
+  with stable IDs (patient_group_id, fold_id, run_id).
+- **Tests required:** one fitted model instance produces predictions
+  for every subgroup present in a test fold (assert single
+  `model.fit` call precedes all subgroup metric computation for a
+  given fold/config); no per-subgroup `.fit()` call exists in the
+  fairness path except an explicitly labeled sensitivity analysis.
+- **Status:** PLANNED (Phase 6). Phase 1 added a regression test
+  (`tests/unit/test_phase1_known_issues.py::test_experiment_e_full_trains_per_subgroup_models`)
+  that demonstrates the current anti-pattern using synthetic data, to
+  be replaced by a positive test once the shared-model design lands.
+
+## B. Patient-level leakage (no grouping key survives to modelling)
+
+- **Affected files:** `src/extract/extractor.py`,
+  `src/transform/transformer.py`; new:
+  `brset_dp_pipeline/data/patient_table.py`,
+  `brset_dp_pipeline/evaluation/folds.py`
+- **Scientific consequence:** if any patient contributes multiple
+  images, train/test leakage at the patient level is possible and
+  currently unmeasured — all reported generalization performance is of
+  unknown validity.
+- **Proposed correction:** retain a non-reversible `patient_group_id`
+  (derived from the existing hash, or the existing hash itself) through
+  transform → analytics → modelling; use it only for grouping/
+  deduplication/fold assignment, never as a feature; build the primary
+  one-row-per-patient analytical table (see item under "patient unit
+  definition" below); add a hard abort if any patient appears in both
+  train and test.
+- **Tests required:** no-patient-overlap invariant across all folds
+  (synthetic fixture with known repeated patient IDs); grouping
+  identifier provably excluded from every feature matrix and exported
+  model; record/patient count logging test.
+- **Status:** PLANNED (Phase 2). Phase 1 added a regression test
+  demonstrating that the current transformed schema has no patient
+  grouping column at all.
+
+## C. Target leakage via `n_diagnoses`
+
+- **Affected files:** `src/transform/transformer.py`,
+  `src/dp/dp_engine_v2.py` (`FEATURE_COLS`)
+- **Scientific consequence:** DR-prediction utility (F1/AUC) is
+  inflated by an unquantified amount because a DR-diagnosis-derived
+  count is used as a predictor.
+- **Proposed correction:** exclude `DR_SDRG`, `DR_ICDR`,
+  `diabetic_retinopathy`, and any diagnosis count that includes it;
+  add `n_non_dr_diagnoses` (sum of `DIAG_COLS` minus
+  `diabetic_retinopathy`) as the replacement feature; build a
+  machine-readable feature provenance registry (name, source column,
+  transformation, time-of-availability, clinically-available-at-
+  prediction-time flag, leakage assessment, included/excluded, reason).
+- **Tests required:** automated leakage test that fails the build if
+  any forbidden target-derived column enters the feature matrix for
+  the DR-prediction task.
+- **Status:** PLANNED (Phase 2). Phase 1 added a regression test
+  demonstrating the leakage path using synthetic `DIAG_COLS` data.
+
+## D. No formal end-to-end differential privacy
+
+- **Affected files:** `src/dp/dp_engine_v2.py` (`inject_dp_noise`,
+  `evaluate_with_dp`); new: `brset_dp_pipeline/privacy/dpsgd.py`,
+  `brset_dp_pipeline/privacy/bounds.py`,
+  `configs/privacy_track1.yaml`
+- **Scientific consequence:** the pipeline's central claim — "this is
+  differentially private machine learning" — is not supported. There
+  is a confirmed per-feature seed-reuse bug, an undocumented/unbounded
+  sensitivity assumption, unaccounted composition across features, and
+  no accountant.
+- **Proposed correction:** implement Track 1 (primary, formal) using
+  Opacus DP-SGD (pinned exact version) for logistic regression and an
+  MLP, operating on the one-row-per-patient table so record-level DP
+  corresponds to patient-level DP; documented, training-fold-
+  independent feature bounds; per-sample gradient clipping; formal
+  accountant; explicit target epsilon, delta (rule-based, `< 1/N`),
+  achieved epsilon recorded (not assumed); multiple independent DP
+  noise seeds; non-private comparator per architecture. Track 2
+  (existing perturbation approach) relabeled and separated — see item
+  E below.
+- **Tests required:** accountant reference-value tests; target vs.
+  achieved epsilon test; independent-noise-stream test (different
+  seeds ⇒ different noised outputs, same seed ⇒ reproducible);
+  reproducibility-under-same-seed test.
+- **Status:** PLANNED (Phase 4). This is the largest single piece of
+  remaining work and carries real risk: if Opacus cannot support a
+  required model/config on this data within a reasonable engineering
+  budget, the plan is to **stop and document the limitation** (per your
+  instruction) rather than weaken the DP definition silently.
+
+## D2. Perturbation-robustness track mislabeled as DP, RNG seed-reuse
+
+- **Affected files:** `src/dp/dp_engine_v2.py`
+  (`inject_dp_noise`), `experiment_e_full.py`; new:
+  `brset_dp_pipeline/privacy/perturbation.py`
+- **Scientific consequence:** results currently called "DP-trained
+  models" are actually LR/RF/SVM/MLP fit on noise-perturbed
+  standardized features with a documented same-seed-per-feature bug —
+  neither a valid DP guarantee nor even correctly independent
+  perturbation.
+- **Proposed correction:** rename throughout to "calibrated
+  input-perturbation robustness"; fix RNG via a master seed with
+  independent child seeds derived per (fold, architecture, epsilon,
+  mechanism, feature, replicate) using `numpy.random.SeedSequence` or
+  equivalent; derive sensitivity from declared bounded input ranges
+  instead of a hardcoded `1.0`; account for epsilon/delta composition
+  correctly across the multiple feature mechanisms; never combine
+  Track 2 results with Track 1 privacy conclusions.
+- **Tests required:** different seeds ⇒ different noise draws per
+  feature (this directly tests the confirmed bug); same master seed ⇒
+  full reproducibility; composition accounting test.
+- **Status:** PLANNED (Phase 5). Phase 1 added a regression test
+  proving the current same-seed-per-feature bug on synthetic zero
+  input.
+
+## E. Fairness definitions overlap / non-exhaustive / age gap
+
+- **Affected files:** `experiment_e_full.py` (`GROUP_DEFS_6`,
+  `GROUP_DEFS_8`), `src/dp/dp_engine_v2.py` (`SUBGROUPS`); new:
+  `brset_dp_pipeline/fairness/taxonomy.py`
+- **Scientific consequence:** the 6-group scheme is not one exhaustive
+  partition and silently drops ages 50–59; comparing its gap against
+  the 8-group scheme's gap and calling the difference
+  "underestimation" compares incomparable group systems.
+- **Proposed correction:** explicit taxonomy — sex (M/F); age in
+  exhaustive, mutually exclusive bands covering the full range
+  including 50–59; diabetes status as a clinical stratifier (not
+  automatically protected); 2-way (sex×age, sex×diabetes if
+  justified, age×diabetes if justified); 3-way (sex×age×diabetes) only
+  where sample size supports it. Minimum evaluable subgroup rule fixed
+  in advance; no subgroup dropped post-hoc after seeing performance;
+  small-count estimates flagged unstable, not hidden.
+- **Tests required:** exhaustiveness/mutual-exclusivity test per
+  scheme (every patient assigned to exactly one group within a scheme);
+  minimum-N rule enforcement test.
+- **Status:** PLANNED (Phase 6).
+
+## F. Fairness metrics limited to Macro-F1 gap
+
+- **Affected files:** `experiment_e_full.py`
+  (`evaluate_model_on_folds`, `compute_gap`); new:
+  `brset_dp_pipeline/fairness/metrics.py`
+- **Scientific consequence:** for a screening task, the metric most
+  relevant to clinical harm (false-negative-rate disparity) is never
+  computed.
+- **Proposed correction:** compute the full clinical metric set
+  (sensitivity, specificity, FPR, FNR, PPV, NPV, balanced accuracy,
+  macro-F1, ROC-AUC, PR-AUC, Brier score, calibration
+  intercept/slope, ECE, demographic-parity difference [labeled
+  descriptive], equal-opportunity difference, equalized-odds
+  difference, max–min gap for selected clinical metrics) from the same
+  shared-model predictions; prespecify sensitivity/FNR disparity as
+  primary endpoints for this screening task; threshold selected on
+  train/validation only, never on the test fold.
+- **Tests required:** threshold-selected-on-training-only test;
+  single-class-subgroup graceful handling test; metric computation
+  test against known-answer synthetic confusion matrices.
+- **Status:** PLANNED (Phase 6).
+
+## G. Cross-validation / evaluation design gaps
+
+- **Affected files:** `src/dp/dp_engine_v2.py`,
+  `experiment_e_full.py`; new: `brset_dp_pipeline/evaluation/folds.py`
+- **Scientific consequence:** "same outer folds across
+  architectures/epsilons" is assumed, not verified; silently dropped
+  failed folds and blanket warning suppression can hide real failures
+  from the reported means.
+- **Proposed correction:** persist patient-level outer fold assignment
+  to a versioned file; inner CV within outer-train fold only if
+  tuning; identical outer folds reused across architectures/epsilons/
+  mechanisms by construction (loaded, not regenerated per config);
+  catch only expected exceptions with configuration-identifying logs;
+  abort on zero valid folds rather than silently continuing; record
+  package versions/platform/runtime with every run.
+- **Tests required:** same-outer-folds-across-configs test; abort-on-
+  zero-valid-folds test; failed-configuration-is-reported-not-deleted
+  test.
+- **Status:** PLANNED (Phase 3).
+
+## H. Statistical analysis over correlated samples
+
+- **Affected files:** `src/dp/dp_engine_v2.py` (`bootstrap_ci`,
+  `cohens_d`, `experiment_b_v2`), `experiment_e_full.py`
+  (`compute_gap`, `build_comparison_and_stats`); new:
+  `brset_dp_pipeline/statistics/`
+- **Scientific consequence:** CIs computed from 25 correlated CV
+  scores understate uncertainty; the fairness-gap CI built by
+  subtracting two separate CI endpoints is not a valid CI for the gap;
+  Friedman non-significance is mislabeled "invariant"; no multiplicity
+  correction despite many tests; `round(p, 6)` can print `p=0.0`.
+- **Proposed correction:** patient-level / hierarchical bootstrap
+  (patients → folds → DP-noise repetitions) on out-of-fold predictions;
+  bootstrap the gap statistic directly, never by CI subtraction;
+  Holm or Benjamini–Hochberg correction within each defined comparison
+  family, with adjusted and unadjusted p reported; effect sizes with
+  CIs; p-values floored to a stated bound, never `0.0`; equivalence
+  testing with a prespecified margin for any "no material difference"
+  claim; remove or replace the Friedman-based invariance framing;
+  explicit exploratory-vs-confirmatory labeling throughout.
+- **Tests required:** patient-level bootstrap test; direct
+  gap-bootstrap test (vs. endpoint-subtraction, on a synthetic case
+  where the two methods disagree); multiplicity-correction test;
+  p-value-never-exactly-zero test.
+- **Status:** PLANNED (Phase 6).
+
+## I. RDP/zCDP accounting unvalidated
+
+- **Affected files:** `src/dp/dp_engine_v2.py` (`pure_dp_to_rdp`,
+  `rdp_to_dp`, `epsilon_to_zcdp`)
+- **Scientific consequence:** an unsourced, unvalidated conversion is
+  presented as a separately achieved privacy guarantee, of a
+  nominal per-feature epsilon that is not itself the effective
+  end-to-end guarantee.
+- **Proposed correction:** for Track 1, use the accountant produced by
+  the formal DP framework (Opacus) directly — no manual RDP/zCDP
+  re-derivation. Verify any retained conversion equations against
+  authoritative sources with reference-value unit tests, state the
+  exact theorem/direction/assumptions, and clearly scope what is being
+  accounted (one mechanism / one run / one released model / multiple
+  released models). Remove the section entirely if it cannot be made
+  rigorous and does not materially aid interpretation.
+- **Tests required:** reference-value tests against a published
+  source; overflow-safety test.
+- **Status:** PLANNED (Phase 4, alongside the formal accountant work).
+
+## J. Confidence intervals / uncertainty reporting
+
+- **Affected files:** all result-generating code; new:
+  `brset_dp_pipeline/statistics/uncertainty.py`
+- **Scientific consequence:** figure bands and reported CIs do not
+  currently distinguish data-sampling, model-training, and DP-noise
+  uncertainty, and are not documented per-result (estimand, unit of
+  analysis, resampling unit, N patients, N folds, N noise reps).
+- **Proposed correction:** every major result reports estimand, unit
+  of analysis, resampling unit, patient count, fold/replicate counts,
+  and which uncertainty source(s) are reflected; figure bands match
+  the documented method exactly.
+- **Tests required:** CI code resamples patients, not aggregated fold
+  means (direct unit test).
+- **Status:** PLANNED (Phase 6, delivered together with H).
+
+## K. Clinical / scientific overclaiming in text
+
+- **Affected files:** README.md, `build_manuscript.py`,
+  `build_manuscript_bmc.py`, `generate_publication_outputs.py`
+- **Scientific consequence:** language such as "retinal image
+  classifier," "hospital-grade," "clinical deployment," and
+  "recommended epsilon" without a decision criterion overstates what
+  was actually studied (structured metadata only, no deployment study,
+  no formal security certification, epsilon chosen post hoc).
+- **Proposed correction:** repository-wide language pass per the
+  banned/preferred phrase lists in the task brief; applies to README,
+  manuscript v2, and any generated summary text.
+- **Tests required:** none (documentation correction); optionally a
+  grep-based CI check for specific banned phrases.
+- **Status:** PLANNED (Phase 7).
+
+## L. Data ethics / governance documentation
+
+- **Affected files:** README.md; new:
+  `docs/governance/data_access_and_ethics.md`
+- **Scientific consequence:** current README does not state dataset
+  version, access date, credentialing requirements, or original ethics
+  approval as reported by BRSET's authors; risk of implying open
+  public access when credentialed access is required.
+- **Proposed correction:** verify BRSET's actual DUA/citation
+  requirements from official/local documentation before writing final
+  ethics language (not yet done); document dataset version, access
+  date, credentialing, original ethics approval, and whether this
+  analysis required institutional review (without making a legal
+  determination); repository secret/data scan; pre-commit hook against
+  accidental data/secret commits.
+- **Tests required:** repository scan test (no data files, DBs, keys,
+  credentials, or patient identifiers tracked by git).
+- **Status:** PLANNED (Phase 7). **Blocker note:** I have not yet been
+  given or located an authoritative local copy of BRSET's DUA text —
+  this must be sourced (from locally supplied documentation or the
+  official PhysioNet/BRSET page) before final ethics language is
+  written; until then, governance doc will explicitly mark this as
+  unverified rather than asserting terms.
+
+## Repository engineering (paths, config, environment, CI)
+
+- **Affected files:** `experiment_e_full.py` (hardcoded `BASE`),
+  `requirements.txt`, all scripts using implicit machine paths
+- **Scientific consequence:** not reproducible on another machine
+  as-is.
+- **Proposed correction:** `pathlib.Path`-based config resolved
+  relative to repo root or via CLI/YAML, no hardcoded absolute paths;
+  pinned dependency lock file including Opacus; separate dev
+  dependencies; CI running synthetic smoke test + lint + type-check +
+  secret/data scan + hardcoded-numeric-result scan on manuscript
+  builders.
+- **Tests required:** none besides CI itself; a grep-based check for
+  absolute paths outside `$HOME`-relative config.
+- **Status:** IN PROGRESS. Phase 1 scaffolded
+  `brset_dp_pipeline/{config,data,privacy,models,evaluation,fairness,statistics,reporting,cli}/`
+  and `tests/{unit,integration,fixtures}/`; no path/config migration
+  performed yet (deferred to Phase 2+ as each module is built, per
+  "incremental migration" instruction — `experiment_e_full.py`'s
+  hardcoded path is untouched until it is superseded, not patched in
+  place, to avoid silently changing legacy-output provenance).
+
+---
+
+## Phase completion log
+
+| Phase | Status | Notes |
+|---|---|---|
+| 1 — Audit and preservation | **DONE** | This document + audit doc created; `methodology-v2` branched from `fd0268b`; legacy outputs moved to `outputs/legacy_pre_methodology_v2/` with notice; package/test scaffold created; 4 regression tests added on synthetic data (see `tests/unit/test_phase1_known_issues.py`) reproducing issues A, B, C, D2. |
+| 2 — Patient-level dataset & leakage controls | PLANNED | Not started. |
+| 3 — Correct evaluation foundation | PLANNED | Not started. |
+| 4 — Formal DP track | PLANNED | Not started. Highest technical risk — flagged above. |
+| 5 — Perturbation robustness track | PLANNED | Not started. |
+| 6 — Fairness and statistics | PLANNED | Not started. |
+| 7 — Reporting and repository presentation | PLANNED | Not started. |
+| 8 — Real-data run | BLOCKED (by design, pending 1–7) | BRSET data confirmed locally present (`data/labels_brset.csv`, `databases/brset_*.db`), gitignored, not itself a blocker — gated on Phases 1–7 completing first, per operating rules. |
