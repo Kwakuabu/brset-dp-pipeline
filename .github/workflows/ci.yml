@@ -1,0 +1,64 @@
+name: CI
+
+# No step in this workflow requires credentialed BRSET data access --
+# everything runs against synthetic fixtures (tests/fixtures/) per
+# docs/audit/remediation_plan.md "Continuous integration".
+
+on:
+  push:
+    branches: [main, methodology-v2]
+  pull_request:
+
+jobs:
+  lint-type-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+          pip install -r requirements-privacy.txt
+
+      - name: Formatting check (black)
+        run: black --check .
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Type check (mypy, corrected package only)
+        run: mypy
+
+      - name: Unit + integration tests (synthetic fixtures only)
+        run: pytest tests/ -v
+
+      - name: Manuscript builder hard-coded-results check
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          from pathlib import Path
+          path = Path("manuscript/v2/build_manuscript_v2.py")
+          pattern = re.compile(r'["\'][^"\']*\b\d+\.\d{2,}\b[^"\']*["\']')
+          matches = pattern.findall(path.read_text())
+          if matches:
+              print(f"Hard-coded decimal literal(s) found: {matches}", file=sys.stderr)
+              sys.exit(1)
+          print("OK: no hard-coded decimal literals in manuscript builder.")
+          PY
+
+  secret-and-data-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Scan tracked files for patient data / databases / keys / credentials
+        run: python3 scripts/check_no_data_or_secrets.py tracked

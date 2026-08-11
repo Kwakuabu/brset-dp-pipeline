@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: no-data-or-secrets
+        name: Block patient data / databases / keys / credentials
+        entry: python3 scripts/check_no_data_or_secrets.py staged
+        language: system
+        pass_filenames: false
+        always_run: true

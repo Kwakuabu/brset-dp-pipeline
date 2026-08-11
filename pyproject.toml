@@ -1,0 +1,36 @@
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+# Only the corrected package/tests/manuscript-v2 builder are enforced.
+# Legacy files (src/, root-level experiment_*.py, build_manuscript*.py,
+# generate_*.py, pipeline.py, dashboard.py) are frozen -- see their
+# LEGACY banners -- and are deliberately excluded from formatting
+# enforcement so this remediation never touches them beyond the
+# documented, targeted fixes already made.
+include = '(brset_dp_pipeline/.*\.py|tests/.*\.py|manuscript/v2/build_manuscript_v2\.py|scripts/.*\.py)$'
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+extend-include = ["manuscript/v2/build_manuscript_v2.py", "scripts/*.py"]
+extend-exclude = [
+    "src",
+    "experiment_e.py",
+    "experiment_e_full.py",
+    "build_manuscript.py",
+    "build_manuscript_bmc.py",
+    "generate_publication_outputs.py",
+    "generate_figures_tables.py",
+    "pipeline.py",
+    "dashboard.py",
+    "config",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+
+[tool.mypy]
+explicit_package_bases = true
+follow_imports = "silent"
+ignore_missing_imports = true
+files = ["brset_dp_pipeline"]
