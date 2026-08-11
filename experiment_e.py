@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
 """
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 1/2 — same per-subgroup-model defect
+as experiment_e_full.py (see docs/audit/current_methodology_audit.md
+Sec 3.1). Preserved for provenance only.
+
 Experiment E: Intersectional Fairness Analysis
 Privacy-Utility-Fairness Trilemma in Ophthalmological ML (BRSET)
 

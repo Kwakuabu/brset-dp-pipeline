@@ -1,4 +1,19 @@
 """
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 1/2 (see docs/audit/current_methodology_audit.md
+and docs/audit/remediation_plan.md for the full defect list: no formal
+end-to-end DP guarantee, confirmed per-feature DP-noise seed-reuse bug,
+hardcoded sensitivity=1.0, n_diagnoses target leakage, statistics computed
+over correlated CV folds, unvalidated RDP/zCDP conversion). This module is
+preserved for provenance/traceability of the historical (flawed) results
+in outputs/legacy_pre_methodology_v2/ and is not maintained going forward.
+Corrected experiments live under brset_dp_pipeline/. Do not re-run this
+module against freshly transformed data and present the result as
+corrected — src/transform/transformer.py's output schema has changed
+(n_diagnoses -> n_non_dr_diagnoses; patient_group_id retained) as of
+Phase 2, so this module's FEATURE_COLS no longer matches current
+transform output by design.
+
 BRSET Differential Privacy Engine v2.1 — Publication-Grade (Corrected)
 =======================================================================
 Corrections over v2.0:

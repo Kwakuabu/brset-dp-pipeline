@@ -1,3 +1,9 @@
+"""
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Pre-v2 DP engine, superseded by dp_engine_v2.py (itself now also
+frozen-legacy as of methodology-v2 — see docs/audit/current_methodology_audit.md
+and docs/audit/remediation_plan.md). Preserved for provenance only.
+"""
 import sqlite3, uuid
 import numpy as np
 import pandas as pd

@@ -1,5 +1,19 @@
 #!/usr/bin/env python3
 """
+[LEGACY — SUPERSEDED, DO NOT CITE AS CORRECTED METHODOLOGY]
+Frozen as of methodology-v2 Phase 1/2. This script trains a SEPARATE
+model per demographic subgroup (build_groups -> precompute_folds per
+group), which is not a valid audit of a shared deployed model — see
+docs/audit/current_methodology_audit.md Sec 3.1 and
+docs/audit/remediation_plan.md item A. Its outputs are relocated to
+outputs/legacy_pre_methodology_v2/experiment_e_full/ and must not be
+cited as corrected findings. The corrected shared-model fairness
+evaluation is being built under brset_dp_pipeline/fairness/ (Phase 6).
+Do not re-run this script against freshly transformed data — the
+transform output schema changed in Phase 2 (n_diagnoses ->
+n_non_dr_diagnoses; patient_group_id retained), which this script's
+imported FEATURE_COLS (src/dp/dp_engine_v2.py) no longer matches.
+
 Experiment E (Full Parity) — Intersectional Fairness Across All Models & Mechanisms
 Privacy-Utility-Fairness Trilemma in Ophthalmological ML (BRSET)
 
