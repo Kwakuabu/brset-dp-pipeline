@@ -1,0 +1,6 @@
+# Development/test dependencies for methodology-v2.
+# Installed on top of requirements.txt. Full dependency pinning
+# (including exact versions for requirements.txt and the Track 1 DP
+# framework, e.g. Opacus) is completed in Phase 4/7 — see
+# docs/audit/remediation_plan.md.
+pytest==9.0.2
