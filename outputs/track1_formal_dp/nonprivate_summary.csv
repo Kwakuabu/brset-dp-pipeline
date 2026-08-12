@@ -1,0 +1,7 @@
+architecture,target_epsilon,noise_seed,n_predictions,n_unique_patients,accuracy,sensitivity,specificity,roc_auc
+logistic,nonprivate,1001,42620,8524,0.9385,0.2183,0.9964,0.8815
+logistic,nonprivate,1002,42620,8524,0.9384,0.2129,0.9968,0.883
+logistic,nonprivate,1003,42620,8524,0.9382,0.2091,0.9968,0.8817
+mlp,nonprivate,1001,42620,8524,0.9393,0.2454,0.9952,0.8886
+mlp,nonprivate,1002,42620,8524,0.94,0.2378,0.9965,0.8983
+mlp,nonprivate,1003,42620,8524,0.9386,0.2135,0.9969,0.8951

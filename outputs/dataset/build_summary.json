@@ -1,0 +1,23 @@
+{
+  "raw_dataset_fingerprint": "a2a6cf948b1b0300",
+  "n_images": 16266,
+  "n_unique_patients": 8524,
+  "records_per_patient_min": 1,
+  "records_per_patient_median": 2.0,
+  "records_per_patient_max": 4,
+  "n_patients_inconsistent_demographics": 45,
+  "inconsistent_fields": {
+    "patient_sex_binary": 19,
+    "patient_age_scaled": 22,
+    "has_hypertension": 7,
+    "diabetes_int": 3,
+    "camera_binary": 10,
+    "has_hypothyroidism": 1,
+    "insuline_binary": 1
+  },
+  "n_patients_before_complete_case_filter": 8524,
+  "n_patients_after_complete_case_filter": 8524,
+  "n_patients_dropped_missing_values": 0,
+  "pct_patients_dropped_missing_values": 0.0,
+  "dr_prevalence_after_filter": 0.0745
+}
