@@ -2,7 +2,7 @@
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Research%20%E2%80%94%20methodology%20validated%20on%20synthetic%20data-orange)](docs/audit/remediation_plan.md)
+[![Status](https://img.shields.io/badge/Status-Research%20%E2%80%94%20initial%20real--data%20pass%20complete-orange)](docs/audit/remediation_plan.md)
 
 A privacy-preserving machine learning research pipeline for structured
 ophthalmological metadata, built on the BRSET dataset. This repository
@@ -16,7 +16,7 @@ section before anything else in this README.**
 | | |
 |---|---|
 | **Corrected methodology** | Implemented and validated against synthetic fixtures. See `docs/audit/remediation_plan.md` for the phase-by-phase status of every fix. |
-| **Real-data results** | **None exist yet.** Phase 8 (the real-data run) is gated behind explicit authorisation and a completed review of Phases 1–7 — see `docs/audit/remediation_plan.md`. Any number you see in this repository's legacy files was produced by the pre-remediation methodology and must not be cited. |
+| **Real-data results** | **An initial, narrower-than-final Phase 8 pass has run** (2026-08-12, real BRSET data, authorised by explicit instruction): Track 1's full prespecified grid, Track 2's grid (reduced for a documented compute-cost reason), and a fairness analysis restricted to one architecture and configuration. Real, not fabricated — but not yet the exhaustive final analysis (MLP fairness, more epsilons, Track 2's full grid, and a threshold-recalibrated re-analysis remain outstanding). See `docs/audit/remediation_plan.md` Phase 8 and `docs/audit/final_validation_report.md`. Any number in this repository's *legacy* files was produced by the pre-remediation methodology and must never be cited. |
 | **Legacy pipeline** | The original ETL + DP experiments (`src/`, `experiment_e*.py`, `build_manuscript*.py`, `generate_*.py`) are frozen, marked LEGACY in-file, and preserved for provenance only — see `docs/audit/current_methodology_audit.md`. |
 
 Three distinct things live in this repository. Do not confuse them:
@@ -99,20 +99,31 @@ pytest tests/unit/ -v
    ```bash
    export BRSET_PATIENT_GROUP_ID_SALT="your-secret-salt"
    ```
-3. Run the legacy ETL (`extractor.py` → `transformer.py`, now
-   producing `patient_group_id` and `n_non_dr_diagnoses` per the Phase
-   2 fixes) to populate `databases/`, or work directly from the raw
-   CSV as shown in the Phase 2–4 real-data smoke checks recorded in
-   `docs/audit/remediation_plan.md`.
-4. **Do not present any output of this step as a corrected finding**
-   until Phase 8 is authorised and complete.
+3. **Do not present any output of this step as a final corrected
+   finding** — as of the initial Phase 8 pass (2026-08-12), real
+   results exist for a deliberately narrower-than-final scope; see
+   `docs/audit/remediation_plan.md` Phase 8 and `docs/audit/
+   final_validation_report.md` for exactly what has and has not run.
 
 ## Running the corrected pipeline
 
-There is currently no single unified CLI entry point for the
-corrected pipeline (`brset_dp_pipeline/cli/` is scaffolded, not yet
-implemented) — the components are composed programmatically. The
-pattern used for every real-data smoke check in this remediation:
+There is no single unified CLI entry point yet
+(`brset_dp_pipeline/cli/` is scaffolded, not implemented). The actual,
+tested scripts used for the Phase 8 real-data run:
+
+```bash
+python3 scripts/build_real_patient_table.py     # patient-level table + fingerprint
+python3 scripts/run_track1_full.py              # Track 1, full prespecified grid
+python3 scripts/run_track2_reduced.py           # Track 2, documented reduced grid
+python3 scripts/run_fairness_analysis.py        # shared-model fairness analysis
+python3 manuscript/v2/build_manuscript_v2.py    # rebuild the manuscript from the results
+```
+
+Raw per-patient predictions land under `data/derived/` (git-ignored);
+only aggregate, patient-free summaries land under `outputs/{dataset,
+track1_formal_dp,track2_perturbation_robustness,fairness}/`, which are
+safe to commit. To compose the pipeline directly instead of using
+these scripts:
 
 ```python
 from brset_dp_pipeline.data.patient_table import build_patient_level_table
@@ -181,22 +192,27 @@ python3 manuscript/v2/build_manuscript_v2.py
 
 Methods sections are populated now (patient-level unit of analysis,
 feature provenance, formal privacy definition, fairness evaluation,
-statistical plan). **Results and Conclusion render "PENDING CORRECTED
-ANALYSIS"** until Phase 8 produces real result artifacts — the builder
-never reads from `outputs/legacy_pre_methodology_v2/` and contains no
-hard-coded numeric results (enforced by
+statistical plan). **Results now shows real Phase 8 output** for the
+analyses that have run (Track 1's full grid, Track 2's reduced grid,
+an initial fairness pass — see `docs/audit/remediation_plan.md` Phase
+8); **Conclusion still renders "PENDING CORRECTED ANALYSIS"** by
+design — the builder never auto-generates interpretive claims from
+numbers, and a fuller Phase 8 pass (more architectures/epsilons, a
+threshold-recalibrated re-analysis) remains before conclusions should
+be drawn. The builder never reads from
+`outputs/legacy_pre_methodology_v2/` and contains no hard-coded
+numeric results (enforced by
 `tests/integration/test_manuscript_v2_consistency.py`).
 
 ## Limitations
 
 Full list: `manuscript/v2/sections/10_limitations.md` and
-`docs/audit/remediation_plan.md`. Headline items: no real-data results
-exist yet; ~34% of real patients have at least one missing primary
-feature value with no imputation strategy defined; image-quality field
+`docs/audit/remediation_plan.md`. Headline items: image-quality field
 code semantics are not independently verified against an authoritative
 BRSET data dictionary; Track 1 does not implement model-release
 composition accounting; Track 2 provides no complete formal local-DP
-proof.
+proof; see the linked documents for the complete, current list (this
+section is intentionally not duplicated here in full, to avoid drift).
 
 ## Citation
 
