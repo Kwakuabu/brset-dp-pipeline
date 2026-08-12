@@ -102,18 +102,39 @@ def test_present_results_are_loaded_and_every_number_traces_to_the_csv(tmp_path)
     ), f"Manuscript contains numbers not present in the source CSV: {unexplained}"
 
 
-def test_full_manuscript_build_runs_against_real_outputs_dir_without_error():
-    """End-to-end smoke test against the actual outputs/ directory as
-    it exists in this repository right now (no real results yet)."""
+def test_manuscript_build_renders_pending_when_no_results_exist(tmp_path):
+    """The PENDING pathway, isolated from this repository's actual
+    outputs/ state (which now has real Phase 8 results -- see the
+    sibling test below) via an empty temp directory."""
     module = _load_builder_module()
-    text = module.build_manuscript(REPO_ROOT / "outputs")
+    empty_outputs_dir = tmp_path / "outputs_empty"
+    empty_outputs_dir.mkdir()
+    text = module.build_manuscript(empty_outputs_dir)
     assert module.PENDING_NOTICE in text
     assert "## Results" in text
     assert "## Conclusion" in text
-
-
-def test_manuscript_never_asserts_a_conclusion_without_results():
-    module = _load_builder_module()
-    text = module.build_manuscript(REPO_ROOT / "outputs")
     conclusion_section = text.split("## Conclusion")[1]
     assert module.PENDING_NOTICE in conclusion_section
+
+
+def test_full_manuscript_build_runs_against_real_outputs_dir_without_error():
+    """End-to-end smoke test against the actual outputs/ directory as
+    it exists in this repository right now. As of Phase 8, real
+    (synthetic-validated-methodology, real-data) result artifacts exist
+    for all four RESULTS_MANIFEST entries, so this must NOT render
+    PENDING -- it must load and display them."""
+    module = _load_builder_module()
+    text = module.build_manuscript(REPO_ROOT / "outputs")
+    assert "## Results" in text
+    assert "## Conclusion" in text
+    results_section = text.split("## Results")[1].split("## Conclusion")[0]
+    assert module.PENDING_NOTICE not in results_section
+    for expected in (
+        "Track1 Summary",
+        "Track2 Summary",
+        "Fairness Summary",
+        "Dataset Characteristics",
+    ):
+        assert (
+            expected in results_section
+        ), f"missing expected results table: {expected}"

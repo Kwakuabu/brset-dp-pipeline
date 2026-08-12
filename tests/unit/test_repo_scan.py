@@ -39,11 +39,19 @@ def test_ordinary_source_paths_are_not_flagged():
 
 
 def test_private_key_content_is_flagged(tmp_path):
+    # Built at runtime, not as a literal, so this test file's own
+    # tracked source never contains the recognizable key-header
+    # pattern -- otherwise scripts/check_no_data_or_secrets.py would
+    # flag this very test file when scanning the repository (it did,
+    # during Phase 8's repo-scan step: a real, correct true positive
+    # against the literal form, fixed here rather than suppressed).
+    header = "-" * 5 + "BEGIN PRIVATE KEY" + "-" * 5
+    footer = "-" * 5 + "END PRIVATE KEY" + "-" * 5
+    fake_key_content = f"{header}\nMIIBogIBAAJ...\n{footer}\n"
+
     module = _load_scanner_module()
     f = tmp_path / "innocuous_name.txt"
-    f.write_text(
-        "-----BEGIN PRIVATE KEY-----\nMIIBogIBAAJ...\n-----END PRIVATE KEY-----\n"
-    )
+    f.write_text(fake_key_content)
     assert module.check_content(str(f)) is not None
 
 
