@@ -15,6 +15,34 @@ independent observations.
 import numpy as np
 import pandas as pd
 
+from brset_dp_pipeline.statistics.multiplicity import safe_p_value
+
+
+def bootstrap_p_value(boot_distribution: np.ndarray) -> float:
+    """Two-sided bootstrap p-value for the null hypothesis that the
+    bootstrapped statistic (e.g. a gap) is zero, using the standard
+    (Davison & Hinkley 1997) continuity correction: (count + 1) /
+    (n + 1) rather than the raw proportion crossing zero.
+
+    Why this matters (found during the Phase 8 real-data run): a raw
+    proportion of 0/n_boot, passed through Problem H.12's p=0 floor
+    (multiplicity.safe_p_value), produces an arbitrarily tiny value
+    (1e-300) that then collapses right back to a DISPLAYED 0.0 the
+    moment it is rounded for a table -- silently reintroducing the
+    exact p=0.0 reporting bug that floor exists to prevent. The
+    continuity-corrected value instead reflects the true resolution
+    limit of a FINITE bootstrap (e.g. ~1/301 with n_boot=300), which
+    survives ordinary rounding intact and is honest about what a
+    finite number of replicates can actually resolve."""
+    n = len(boot_distribution)
+    if n == 0:
+        return float("nan")
+    count_le = int((boot_distribution <= 0).sum())
+    count_ge = int((boot_distribution >= 0).sum())
+    p_le = (count_le + 1) / (n + 1)
+    p_ge = (count_ge + 1) / (n + 1)
+    return safe_p_value(2 * min(p_le, p_ge, 0.5))
+
 
 def patient_level_bootstrap(
     oof_df: pd.DataFrame,

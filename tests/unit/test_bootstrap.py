@@ -3,11 +3,14 @@ hierarchical bootstrap (Problem H)."""
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from brset_dp_pipeline.statistics.bootstrap import (
     bootstrap_gap_directly,
+    bootstrap_p_value,
     patient_level_bootstrap,
 )
+from brset_dp_pipeline.statistics.multiplicity import P_VALUE_FLOOR
 
 
 def _oof_with_repeats(n_patients=100, n_repeats=3, seed=0):
@@ -116,3 +119,36 @@ def test_bootstrap_gap_handles_group_with_too_few_replicate_samples():
     result = bootstrap_gap_directly(df, "group", _accuracy, n_boot=50, random_seed=1)
     assert result["n_boot_valid"] == 0  # every replicate has <2 groups -> gap undefined
     assert result["ci_lower"] != result["ci_lower"]  # NaN
+
+
+def test_bootstrap_p_value_never_exactly_zero_even_when_unanimous():
+    """Regression test for the exact bug found during the Phase 8
+    real-data run: a raw proportion of 0/n_boot, passed through
+    safe_p_value's floor and then rounded for display, collapsed back
+    to a literal 0.0 -- silently reintroducing the p=0.0 reporting bug
+    Problem H.12 exists to prevent. All 300 replicates landing on one
+    side of zero is exactly this scenario."""
+    boot = np.full(300, 5.0)  # every replicate strictly positive -- unanimous
+    p = bootstrap_p_value(boot)
+    assert p > 0
+    assert round(p, 6) > 0  # must survive ordinary rounding for a report table
+    assert p > P_VALUE_FLOOR  # continuity correction, not the raw analytic floor
+
+
+def test_bootstrap_p_value_continuity_correction_matches_formula():
+    boot = np.array([1.0] * 300)  # 300/300 positive, 0 at-or-below zero
+    p = bootstrap_p_value(boot)
+    expected = 2 * min((0 + 1) / 301, (300 + 1) / 301, 0.5)
+    assert p == pytest.approx(expected)
+
+
+def test_bootstrap_p_value_large_for_symmetric_distribution():
+    rng = np.random.default_rng(0)
+    boot = rng.normal(0, 1, 1000)  # centered on zero -> should NOT be significant
+    p = bootstrap_p_value(boot)
+    assert p > 0.05
+
+
+def test_bootstrap_p_value_empty_returns_nan():
+    p = bootstrap_p_value(np.array([]))
+    assert p != p
