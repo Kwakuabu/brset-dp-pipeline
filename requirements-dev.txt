@@ -8,4 +8,3 @@ black==25.12.0
 ruff==0.15.8
 mypy==1.19.1
 types-PyYAML==6.0.12.20260724
-tabulate==0.9.0  # pandas.DataFrame.to_markdown, used by manuscript/v2/build_manuscript_v2.py
