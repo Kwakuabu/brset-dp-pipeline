@@ -30,10 +30,24 @@ PENDING_NOTICE = "**PENDING CORRECTED ANALYSIS**"
 # these exist yet; the loader below tolerates that and renders PENDING
 # rather than falling back to the legacy path or a hardcoded number.
 RESULTS_MANIFEST = {
-    "track1_summary": "track1_formal_dp/summary.csv",
-    "track2_summary": "track2_perturbation_robustness/summary.csv",
-    "fairness_summary": "fairness/subgroup_metrics_summary.csv",
     "dataset_characteristics": "dataset/table1_characteristics.csv",
+    "track1_summary": "track1_formal_dp/summary.csv",
+    "track1_nonprivate_summary": "track1_formal_dp/nonprivate_summary.csv",
+    "track1_achieved_epsilon_summary": "track1_formal_dp/achieved_epsilon_summary.csv",
+    "track1_threshold_recalibrated_summary": (
+        "track1_formal_dp/threshold_recalibrated_summary.csv"
+    ),
+    "track1_threshold_recalibrated_thresholds": (
+        "track1_formal_dp/threshold_recalibrated_thresholds.csv"
+    ),
+    "track2_summary": "track2_perturbation_robustness/summary.csv",
+    "track2_composition_summary": (
+        "track2_perturbation_robustness/composition_summary.csv"
+    ),
+    "fairness_summary": "fairness/subgroup_metrics_summary.csv",
+    "fairness_gap_summary": "fairness/gap_summary.csv",
+    "fairness_summary_expanded": "fairness/subgroup_metrics_summary_expanded.csv",
+    "fairness_gap_summary_expanded": "fairness/gap_summary_expanded.csv",
 }
 
 

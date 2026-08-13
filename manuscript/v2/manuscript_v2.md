@@ -472,6 +472,17 @@ this repository as a peer-reviewed publication until then.
 
 ## Results
 
+### Dataset Characteristics
+
+| Characteristic                                    |      Value |
+|:--------------------------------------------------|-----------:|
+| Total images (raw CSV)                            | 16266      |
+| Unique patients (raw)                             |  8524      |
+| Patients after complete-case filter               |  8524      |
+| Patients dropped (missing feature values)         |     0      |
+| DR positive prevalence (post-filter)              |     0.0745 |
+| Patients with inconsistent eye-level demographics |    45      |
+
 ### Track1 Summary
 
 | architecture   |   target_epsilon |   noise_seed |   n_predictions |   n_unique_patients |   accuracy |   sensitivity |   specificity |   roc_auc |
@@ -500,6 +511,64 @@ this repository as a peer-reviewed publication until then.
 | mlp            |                8 |         1001 |           42620 |                8524 |     0.9255 |        0      |             1 |    0.8723 |
 | mlp            |                8 |         1002 |           42620 |                8524 |     0.9255 |        0      |             1 |    0.8749 |
 | mlp            |                8 |         1003 |           42620 |                8524 |     0.9255 |        0      |             1 |    0.8696 |
+
+### Track1 Nonprivate Summary
+
+| architecture   | target_epsilon   |   noise_seed |   n_predictions |   n_unique_patients |   accuracy |   sensitivity |   specificity |   roc_auc |
+|:---------------|:-----------------|-------------:|----------------:|--------------------:|-----------:|--------------:|--------------:|----------:|
+| logistic       | nonprivate       |         1001 |           42620 |                8524 |     0.9385 |        0.2183 |        0.9964 |    0.8815 |
+| logistic       | nonprivate       |         1002 |           42620 |                8524 |     0.9384 |        0.2129 |        0.9968 |    0.883  |
+| logistic       | nonprivate       |         1003 |           42620 |                8524 |     0.9382 |        0.2091 |        0.9968 |    0.8817 |
+| mlp            | nonprivate       |         1001 |           42620 |                8524 |     0.9393 |        0.2454 |        0.9952 |    0.8886 |
+| mlp            | nonprivate       |         1002 |           42620 |                8524 |     0.94   |        0.2378 |        0.9965 |    0.8983 |
+| mlp            | nonprivate       |         1003 |           42620 |                8524 |     0.9386 |        0.2135 |        0.9969 |    0.8951 |
+
+### Track1 Achieved Epsilon Summary
+
+| architecture   |   target_epsilon |    mean |         std |      min |     max |
+|:---------------|-----------------:|--------:|------------:|---------:|--------:|
+| logistic       |                1 | 0.99845 | 4.92086e-06 | 0.998448 | 0.99846 |
+| logistic       |                2 | 1.99467 | 9.84172e-06 | 1.99467  | 1.99469 |
+| logistic       |                4 | 3.99552 | 1.90485e-05 | 3.99551  | 3.99555 |
+| logistic       |                8 | 7.99359 | 3.47355e-05 | 7.99358  | 7.99366 |
+| mlp            |                1 | 0.99845 | 4.92086e-06 | 0.998448 | 0.99846 |
+| mlp            |                2 | 1.99467 | 9.84172e-06 | 1.99467  | 1.99469 |
+| mlp            |                4 | 3.99552 | 1.90485e-05 | 3.99551  | 3.99555 |
+| mlp            |                8 | 7.99359 | 3.47355e-05 | 7.99358  | 7.99366 |
+
+### Track1 Threshold Recalibrated Summary
+
+| architecture   |   target_epsilon | threshold_policy   |   n_predictions |   n_unique_patients |   accuracy |   sensitivity |   specificity |
+|:---------------|-----------------:|:-------------------|----------------:|--------------------:|-----------:|--------------:|--------------:|
+| logistic       |                1 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| logistic       |                1 | nested_calibrated  |           42620 |                8524 |     0.7698 |        0.852  |        0.7632 |
+| logistic       |                2 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| logistic       |                2 | nested_calibrated  |           42620 |                8524 |     0.7687 |        0.851  |        0.7621 |
+| logistic       |                4 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| logistic       |                4 | nested_calibrated  |           42620 |                8524 |     0.7789 |        0.8472 |        0.7734 |
+| logistic       |                8 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| logistic       |                8 | nested_calibrated  |           42620 |                8524 |     0.7816 |        0.8381 |        0.7771 |
+| mlp            |                1 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| mlp            |                1 | nested_calibrated  |           42620 |                8524 |     0.7844 |        0.8466 |        0.7794 |
+| mlp            |                2 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| mlp            |                2 | nested_calibrated  |           42620 |                8524 |     0.7963 |        0.8365 |        0.7931 |
+| mlp            |                4 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| mlp            |                4 | nested_calibrated  |           42620 |                8524 |     0.803  |        0.8157 |        0.802  |
+| mlp            |                8 | default_0.5        |           42620 |                8524 |     0.9255 |        0      |        1      |
+| mlp            |                8 | nested_calibrated  |           42620 |                8524 |     0.8067 |        0.8079 |        0.8066 |
+
+### Track1 Threshold Recalibrated Thresholds
+
+| config_id                       |      mean |        std |       min |       max |
+|:--------------------------------|----------:|-----------:|----------:|----------:|
+| threshold_recal_logistic_eps1.0 | 0.0299259 | 0.00221327 | 0.0269053 | 0.0356928 |
+| threshold_recal_logistic_eps2.0 | 0.0299682 | 0.00197298 | 0.0261138 | 0.0332038 |
+| threshold_recal_logistic_eps4.0 | 0.0302601 | 0.00204514 | 0.0273181 | 0.0338449 |
+| threshold_recal_logistic_eps8.0 | 0.0304075 | 0.00219883 | 0.0272372 | 0.0343445 |
+| threshold_recal_mlp_eps1.0      | 0.0138957 | 0.00216069 | 0.0108952 | 0.0191012 |
+| threshold_recal_mlp_eps2.0      | 0.0146783 | 0.00211171 | 0.0114903 | 0.0205258 |
+| threshold_recal_mlp_eps4.0      | 0.0150827 | 0.00218219 | 0.0119224 | 0.0196483 |
+| threshold_recal_mlp_eps8.0      | 0.0153183 | 0.00215735 | 0.0121634 | 0.0203756 |
 
 ### Track2 Summary
 
@@ -553,6 +622,59 @@ this repository as a peer-reviewed publication until then.
 | SVM                | laplace     |              2   |           25572 |              3 |     0.2572 |        0.7827 |        0.2149 |
 | SVM                | laplace     |              5   |           25572 |              3 |     0.2874 |        0.7617 |        0.2493 |
 | SVM                | laplace     |             10   |           25572 |              3 |     0.496  |        0.7265 |        0.4775 |
+
+### Track2 Composition Summary
+
+| architecture       | mechanism   |   target_epsilon |   composed_epsilon |   composed_delta |   sensitivity |
+|:-------------------|:------------|-----------------:|-------------------:|-----------------:|--------------:|
+| LogisticRegression | gaussian    |              0.1 |                0.1 |            1e-05 |             1 |
+| LogisticRegression | gaussian    |              0.5 |                0.5 |            1e-05 |             1 |
+| LogisticRegression | gaussian    |              1   |                1   |            1e-05 |             1 |
+| LogisticRegression | gaussian    |              2   |                2   |            1e-05 |             1 |
+| LogisticRegression | gaussian    |              5   |                5   |            1e-05 |             1 |
+| LogisticRegression | gaussian    |             10   |               10   |            1e-05 |             1 |
+| LogisticRegression | laplace     |              0.1 |                0.1 |            0     |             1 |
+| LogisticRegression | laplace     |              0.5 |                0.5 |            0     |             1 |
+| LogisticRegression | laplace     |              1   |                1   |            0     |             1 |
+| LogisticRegression | laplace     |              2   |                2   |            0     |             1 |
+| LogisticRegression | laplace     |              5   |                5   |            0     |             1 |
+| LogisticRegression | laplace     |             10   |               10   |            0     |             1 |
+| MLP                | gaussian    |              0.1 |                0.1 |            1e-05 |             1 |
+| MLP                | gaussian    |              0.5 |                0.5 |            1e-05 |             1 |
+| MLP                | gaussian    |              1   |                1   |            1e-05 |             1 |
+| MLP                | gaussian    |              2   |                2   |            1e-05 |             1 |
+| MLP                | gaussian    |              5   |                5   |            1e-05 |             1 |
+| MLP                | gaussian    |             10   |               10   |            1e-05 |             1 |
+| MLP                | laplace     |              0.1 |                0.1 |            0     |             1 |
+| MLP                | laplace     |              0.5 |                0.5 |            0     |             1 |
+| MLP                | laplace     |              1   |                1   |            0     |             1 |
+| MLP                | laplace     |              2   |                2   |            0     |             1 |
+| MLP                | laplace     |              5   |                5   |            0     |             1 |
+| MLP                | laplace     |             10   |               10   |            0     |             1 |
+| RandomForest       | gaussian    |              0.1 |                0.1 |            1e-05 |             1 |
+| RandomForest       | gaussian    |              0.5 |                0.5 |            1e-05 |             1 |
+| RandomForest       | gaussian    |              1   |                1   |            1e-05 |             1 |
+| RandomForest       | gaussian    |              2   |                2   |            1e-05 |             1 |
+| RandomForest       | gaussian    |              5   |                5   |            1e-05 |             1 |
+| RandomForest       | gaussian    |             10   |               10   |            1e-05 |             1 |
+| RandomForest       | laplace     |              0.1 |                0.1 |            0     |             1 |
+| RandomForest       | laplace     |              0.5 |                0.5 |            0     |             1 |
+| RandomForest       | laplace     |              1   |                1   |            0     |             1 |
+| RandomForest       | laplace     |              2   |                2   |            0     |             1 |
+| RandomForest       | laplace     |              5   |                5   |            0     |             1 |
+| RandomForest       | laplace     |             10   |               10   |            0     |             1 |
+| SVM                | gaussian    |              0.1 |                0.1 |            1e-05 |             1 |
+| SVM                | gaussian    |              0.5 |                0.5 |            1e-05 |             1 |
+| SVM                | gaussian    |              1   |                1   |            1e-05 |             1 |
+| SVM                | gaussian    |              2   |                2   |            1e-05 |             1 |
+| SVM                | gaussian    |              5   |                5   |            1e-05 |             1 |
+| SVM                | gaussian    |             10   |               10   |            1e-05 |             1 |
+| SVM                | laplace     |              0.1 |                0.1 |            0     |             1 |
+| SVM                | laplace     |              0.5 |                0.5 |            0     |             1 |
+| SVM                | laplace     |              1   |                1   |            0     |             1 |
+| SVM                | laplace     |              2   |                2   |            0     |             1 |
+| SVM                | laplace     |              5   |                5   |            0     |             1 |
+| SVM                | laplace     |             10   |               10   |            0     |             1 |
 
 ### Fairness Summary
 
@@ -629,18 +751,26 @@ this repository as a peer-reviewed publication until then.
 |   700 |          220 |          480 |      0        |      1        |           0           |              1        | nan        | 0.685714 |            0.5      |   0.40678  |                  0         |           0.314286   |  0.667486 | 0.571159 |    0.243709   |               1.38378   |            1.01479  |                   0.202801   | nan    | True     | eps_2.0    | sex_x_age_x_diabetes | logistic       | nan        | nan               | nan          | nan                | nan               | Male_<50_Diabetic        |
 |  2585 |           15 |         2570 |      0        |      1        |           0           |              1        | nan        | 0.994197 |            0.5      |   0.498545 |                  0         |           0.00580271 |  0.959248 | 0.348531 |    0.00561644 |               7.68384   |            3.54488  |                   0.0134505  | nan    | True     | eps_2.0    | sex_x_age_x_diabetes | logistic       | nan        | nan               | nan          | nan                | nan               | Male_<50_NonDiabetic     |
 
-### Dataset Characteristics
+### Fairness Gap Summary
 
-| Characteristic                                    |      Value |
-|:--------------------------------------------------|-----------:|
-| Total images (raw CSV)                            | 16266      |
-| Unique patients (raw)                             |  8524      |
-| Patients after complete-case filter               |  8524      |
-| Patients dropped (missing feature values)         |     0      |
-| DR positive prevalence (post-filter)              |     0.0745 |
-| Patients with inconsistent eye-level demographics |    45      |
+| config     | scheme               | architecture   |   equal_opportunity_gap |   demographic_parity_gap |   equalized_odds_gap |   sensitivity_gap_point_estimate |   sensitivity_gap_ci_lower |   sensitivity_gap_ci_upper | sensitivity_gap_best_group   | sensitivity_gap_worst_group   |   n_stable_groups |   bootstrap_p_value_unadjusted |   n_boot |   bootstrap_p_value_holm_adjusted |
+|:-----------|:---------------------|:---------------|------------------------:|-------------------------:|---------------------:|---------------------------------:|---------------------------:|---------------------------:|:-----------------------------|:------------------------------|------------------:|-------------------------------:|---------:|----------------------------------:|
+| nonprivate | sex                  | logistic       |                  0.0009 |                   0.0093 |               0.0009 |                           0.0009 |                     0.0007 |                     0.0733 | Female                       | Male                          |                 2 |                       0.006645 |      300 |                          0.046512 |
+| nonprivate | age_band             | logistic       |                  0.1254 |                   0.0055 |               0.1254 |                           0.1254 |                     0.0516 |                     0.2311 | <50                          | 50-59                         |                 3 |                       0.006645 |      300 |                          0.046512 |
+| nonprivate | diabetes_status      | logistic       |                  0.3465 |                   0.1242 |               0.3465 |                           0.3465 |                     0.2978 |                     0.393  | Diabetic                     | NonDiabetic                   |                 2 |                       0.006645 |      300 |                          0.046512 |
+| nonprivate | sex_x_age            | logistic       |                  0.2449 |                   0.0314 |               0.2449 |                           0.2449 |                     0.1786 |                     0.3735 | Female_50-59                 | Male_50-59                    |                 6 |                       0.006645 |      300 |                          0.046512 |
+| nonprivate | sex_x_diabetes       | logistic       |                  0.3832 |                   0.1569 |               0.3832 |                           0.3832 |                     0.3248 |                     0.4483 | Male_Diabetic                | Female_NonDiabetic            |                 4 |                       0.006645 |      300 |                          0.046512 |
+| nonprivate | age_x_diabetes       | logistic       |                  0.3976 |                   0.1641 |               0.3976 |                           0.3976 |                     0.333  |                     0.4951 | 50-59_Diabetic               | 50-59_NonDiabetic             |                 6 |                       0.006645 |      300 |                          0.046512 |
+| nonprivate | sex_x_age_x_diabetes | logistic       |                  0.4293 |                   0.223  |               0.4293 |                           0.4293 |                     0.3665 |                     0.5814 | Male_50-59_Diabetic          | Female_50-59_NonDiabetic      |                12 |                       0.006645 |      300 |                          0.046512 |
+| eps_2.0    | sex                  | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | Female                       | Female                        |                 2 |                       1        |      300 |                          1        |
+| eps_2.0    | age_band             | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | <50                          | <50                           |                 3 |                       1        |      300 |                          1        |
+| eps_2.0    | diabetes_status      | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | Diabetic                     | Diabetic                      |                 2 |                       1        |      300 |                          1        |
+| eps_2.0    | sex_x_age            | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | Female_50-59                 | Female_50-59                  |                 6 |                       1        |      300 |                          1        |
+| eps_2.0    | sex_x_diabetes       | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | Female_Diabetic              | Female_Diabetic               |                 4 |                       1        |      300 |                          1        |
+| eps_2.0    | age_x_diabetes       | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | 50-59_Diabetic               | 50-59_Diabetic                |                 6 |                       1        |      300 |                          1        |
+| eps_2.0    | sex_x_age_x_diabetes | logistic       |                  0      |                   0      |               0      |                           0      |                     0      |                     0      | Female_50-59_Diabetic        | Female_50-59_Diabetic         |                12 |                       1        |      300 |                          1        |
 
 
 ## Conclusion
 
-4 corrected result artifact(s) loaded. Conclusion prose must be authored by a human reviewer referencing the tables above; this builder does not auto-generate interpretive claims from numbers.
+10 corrected result artifact(s) loaded. Conclusion prose must be authored by a human reviewer referencing the tables above; this builder does not auto-generate interpretive claims from numbers.
