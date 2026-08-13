@@ -16,7 +16,7 @@ section before anything else in this README.**
 | | |
 |---|---|
 | **Corrected methodology** | Implemented and validated against synthetic fixtures. See `docs/audit/remediation_plan.md` for the phase-by-phase status of every fix. |
-| **Real-data results** | **An initial, narrower-than-final Phase 8 pass has run** (2026-08-12, real BRSET data, authorised by explicit instruction): Track 1's full prespecified grid, Track 2's grid (reduced for a documented compute-cost reason), and a fairness analysis restricted to one architecture and configuration. Real, not fabricated — but not yet the exhaustive final analysis (MLP fairness, more epsilons, Track 2's full grid, and a threshold-recalibrated re-analysis remain outstanding). See `docs/audit/remediation_plan.md` Phase 8 and `docs/audit/final_validation_report.md`. Any number in this repository's *legacy* files was produced by the pre-remediation methodology and must never be cited. |
+| **Real-data results** | **A two-part Phase 8 real-data run has completed** (2026-08-12/13, authorised by explicit instruction): Track 1's full prespecified grid (both architectures, all epsilons, all seeds) at both the default and a held-out-calibrated threshold; a fairness analysis covering both architectures across the full epsilon grid; Track 2's grid (reduced for a documented compute-cost reason — a deliberate, offered-but-not-requested scope limit, not an oversight). Real, not fabricated. See `docs/audit/remediation_plan.md` Phase 8, `docs/audit/final_validation_report.md`, and `docs/audit/manuscript_value_trace.md`. Any number in this repository's *legacy* files was produced by the pre-remediation methodology and must never be cited. |
 | **Legacy pipeline** | The original ETL + DP experiments (`src/`, `experiment_e*.py`, `build_manuscript*.py`, `generate_*.py`) are frozen, marked LEGACY in-file, and preserved for provenance only — see `docs/audit/current_methodology_audit.md`. |
 
 Three distinct things live in this repository. Do not confuse them:
@@ -192,16 +192,16 @@ python3 manuscript/v2/build_manuscript_v2.py
 
 Methods sections are populated now (patient-level unit of analysis,
 feature provenance, formal privacy definition, fairness evaluation,
-statistical plan). **Results now shows real Phase 8 output** for the
-analyses that have run (Track 1's full grid, Track 2's reduced grid,
-an initial fairness pass — see `docs/audit/remediation_plan.md` Phase
-8); **Conclusion still renders "PENDING CORRECTED ANALYSIS"** by
-design — the builder never auto-generates interpretive claims from
-numbers, and a fuller Phase 8 pass (more architectures/epsilons, a
-threshold-recalibrated re-analysis) remains before conclusions should
-be drawn. The builder never reads from
-`outputs/legacy_pre_methodology_v2/` and contains no hard-coded
-numeric results (enforced by
+statistical plan). **Results shows real Phase 8 output**, 12 tables
+covering Track 1's full grid (default and threshold-calibrated),
+Track 2's reduced grid, and fairness across both architectures and the
+full epsilon grid (see `docs/audit/remediation_plan.md` Phase 8 and
+`docs/audit/manuscript_value_trace.md`); **Conclusion still renders
+"PENDING CORRECTED ANALYSIS"** by design — the builder never
+auto-generates interpretive claims from numbers; that synthesis is a
+human authorship task informed by, not generated from, these tables.
+The builder never reads from `outputs/legacy_pre_methodology_v2/` and
+contains no hard-coded numeric results (enforced by
 `tests/integration/test_manuscript_v2_consistency.py`).
 
 ## Limitations

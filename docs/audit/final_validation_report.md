@@ -1,18 +1,21 @@
-# Final Validation Report (Interim — Phase 8 Initial Pass Complete)
+# Final Validation Report (Interim — Track 2 Full Grid Deliberately Deferred)
 
-**This report is still interim.** It validates Phases 1–7
-(methodology design, implementation, synthetic-data testing) plus an
-**initial, narrower-than-final Phase 8 pass** (real BRSET data,
-2026-08-12, authorised by explicit user instruction). Real-data
-results now exist for: Track 1's full prespecified grid; Track 2's
-grid (reduced from the prespecified one for a documented compute-cost
-reason); and a fairness analysis restricted to one architecture, two
-illustrative configurations, one noise seed, and a reduced bootstrap
-count. This is real, non-fabricated output, not a placeholder — but it
-is not yet the exhaustive final Phase 8 analysis (MLP fairness, more
-epsilon values, Track 2's full grid, and a threshold-recalibrated
-re-analysis all remain outstanding — Sec 3). This document must be
-updated again (not replaced) once that fuller pass completes.
+**This report is still interim, in one specific respect.** It
+validates Phases 1–7 (methodology design, implementation, synthetic-
+data testing) plus a two-part Phase 8 real-data pass (2026-08-12/13,
+authorised by explicit user instruction). Part 1: Track 1's full
+prespecified grid, Track 2's grid (reduced, documented reason), and an
+initial narrow fairness pass. Part 2 (closing out three of that pass's
+four open items): a threshold-calibrated re-analysis of Track 1, and a
+fairness analysis expanded to both architectures across the full
+epsilon grid using those calibrated predictions, plus this report's
+value-by-value manuscript trace (`docs/audit/
+manuscript_value_trace.md`). This is real, non-fabricated output, not
+a placeholder. **What remains open by deliberate choice, not
+oversight:** Track 2's full prespecified grid (~6.5h, SVM-dominated)
+— offered to the user as a background option and not requested; the
+currently-committed reduced grid stands as the secondary track's
+result. This document must be updated again if that grid is run.
 
 ## 1. What was audited and what was built
 
@@ -57,7 +60,7 @@ memory:
 | 15 | Synthetic CI passes without BRSET access | ✅ | `.github/workflows/ci.yml`; every test uses `tests/fixtures/synthetic_brset.py` |
 | 16 | Legacy outputs cannot be mistaken for corrected results | ✅ | Relocated to `outputs/legacy_pre_methodology_v2/` with a README; every legacy script carries an in-file LEGACY banner |
 | 17 | New manuscript values generated, not manually typed | ✅ | `manuscript/v2/build_manuscript_v2.py`; consistency-tested against a fabricated result artifact |
-| 18 | README reproduces a synthetic run from a clean environment | ✅ | `pytest tests/ -v` documented and verified to pass (203/203 at time of writing) |
+| 18 | README reproduces a synthetic run from a clean environment | ✅ | `pytest tests/ -v` documented and verified to pass (208/208 at time of writing) |
 | 19 | Corrected code on a clean, reviewable branch | ✅ | `methodology-v2`, small purpose-grouped commits throughout |
 | 20 | Final limitations document identifies unresolved items | ✅ | `manuscript/v2/sections/10_limitations.md`, Sec 3 below |
 
@@ -109,8 +112,7 @@ DR prevalence without threshold recalibration. The non-private
 baseline shows the same collapse for large, low-prevalence subgroups
 (e.g. NonDiabetic, `outputs/fairness/subgroup_metrics_summary.csv`).
 This is exactly the scenario Phase 6's `nested_threshold_runner.py`
-was built for; a threshold-recalibrated re-analysis of Track 1 is
-listed as outstanding work (Sec 6), not glossed over.
+was built for.
 
 **Two real bugs were caught and fixed during this run** (not
 pre-specified — found by actually running the pipeline on real data):
@@ -124,18 +126,54 @@ rounded for a CSV — silently reintroducing the exact p=0.0 bug
 correction and relocated into `brset_dp_pipeline/statistics/
 bootstrap.bootstrap_p_value` as a tested, reusable utility.
 
+### Part 2 (2026-08-13): threshold recalibration and fairness expansion
+
+`brset_dp_pipeline/privacy/dpsgd_nested_threshold.py` extends the same
+inner-train/inner-validation-split discipline `nested_threshold_
+runner.py` already used for sklearn models to the Opacus DP-SGD
+models — proven test-fold-independent the same way (corrupting outer-
+test labels does not change the selected threshold).
+`scripts/run_track1_threshold_recalibrated.py` ran both architectures
+× all 4 epsilons × seed 1001 × the same 25 folds as the original
+Track 1 run, 0 failures, ~10.4 min. **Sensitivity recovers from ~0.0
+to 0.81-0.85 across every epsilon, both architectures**, once the
+threshold is calibrated on held-out data instead of left at 0.5 —
+confirming the default-threshold collapse was a threshold artifact,
+not a failure of the DP-SGD models to learn.
+
+`scripts/run_fairness_analysis_expanded.py` then ran fairness across
+both architectures × the full epsilon grid (70 rows: 10 configs × 7
+schemes), using these calibrated predictions for every DP
+configuration (the default-threshold predictions would have made
+every gap trivially ~0 for the wrong reason — a non-functional
+classifier, not equalized performance). **Finding: DP's effect on the
+sensitivity gap is heterogeneous and non-monotonic across demographic
+axes.** Relative to the non-private baseline: the sex gap *increases*
+under DP (~0.001 → ~0.07-0.09, stable across epsilon, both
+architectures); the diabetes-status gap *decreases substantially*
+(~0.33-0.35 → ~0.02-0.07); age_band increases moderately (~0.13-0.15
+→ ~0.17-0.23); the three-way intersection gap stays large throughout
+(~0.43-0.44 → ~0.48-0.54). This is reported as axis-dependent, not as
+a universal claim in either direction — see `outputs/fairness/
+gap_summary_expanded.csv` for the full table with bootstrap CIs and
+Holm-corrected p-values.
+
 ## 4. Known unresolved items (carried forward, not silently dropped)
 
-1. **Phase 8 is an initial pass, not exhaustive.** MLP-architecture
-   fairness, additional epsilon values, Track 2's full prespecified
-   grid, and a threshold-recalibrated Track 1 re-analysis remain.
+1. **Track 2's full prespecified grid has not been run** (~6.5h,
+   SVM-dominated) — a deliberate choice, offered to the user and not
+   requested, not an oversight. The currently-committed reduced grid
+   (documented reason) stands as the secondary track's result.
 2. **Image-quality field semantics unverified** against an
    authoritative BRSET data dictionary.
 3. **`n_non_dr_diagnoses` concurrency caveat** — same grading session
    as the DR target.
 4. **Track 1 model-release composition accounting not implemented**
    (no model weights are exported, so this is currently moot, but
-   would need to be built before any release).
+   would need to be built before any release). This now also covers
+   the threshold-selection step itself (Sec 3 Part 2) — its own
+   release cost is likewise not accounted for, documented as an
+   extension of this same limitation, not a new one.
 5. **Track 2 provides no complete formal local-DP proof** — a
    documented scope limit, not an oversight.
 6. **BRSET's full legal DUA text was not read clause-by-clause** —
@@ -145,13 +183,12 @@ bootstrap.bootstrap_p_value` as a tested, reusable utility.
 8. **No unified CLI** for the corrected pipeline yet — components are
    composed programmatically (see README and
    `manuscript/v2/sections/09_reproducibility.md`).
-9. **No value-by-value manuscript-to-CSV trace has been written yet**
-   for the Phase 8 numbers now in `manuscript/v2/manuscript_v2.md` —
-   the automated consistency test
-   (`tests/integration/test_manuscript_v2_consistency.py`) verifies the
-   *mechanism* (every number the builder emits comes from a loaded
-   CSV), but a human-readable table mapping each manuscript number to
-   its source row is still open work for the fuller Phase 8 pass.
+
+**Closed since the previous version of this report:** MLP-architecture
+fairness and additional epsilon values (Sec 3 Part 2); a
+threshold-recalibrated Track 1 re-analysis (Sec 3 Part 2); the
+value-by-value manuscript trace (`docs/audit/
+manuscript_value_trace.md`).
 
 ## 5. Correction to a previously reported Phase 4 finding
 
@@ -181,15 +218,12 @@ python3 manuscript/v2/build_manuscript_v2.py
 
 All pass as of the commit this file was added in.
 
-## 7. What a fuller Phase 8 pass must still add to this report
+## 7. What remains, if Track 2's full grid is ever run
 
-- Fairness analysis for the MLP architecture and additional epsilon
-  values; Track 2's full prespecified grid (or a further-justified
-  reduction, if the full grid remains infeasible).
-- A threshold-recalibrated re-analysis of Track 1 addressing the
-  default-threshold sensitivity collapse (Sec 3).
-- A value-by-value trace from every number in
-  `manuscript/v2/manuscript_v2.md` back to a specific
-  `outputs/<track>/...csv` row (Sec 4, item 9).
-- An updated Sec 4 reflecting which items were closed and which
-  remain.
+- Track 2's full prespecified grid (`configs/privacy_track2.yaml`),
+  or an explicitly further-justified reduction if the full grid
+  remains infeasible.
+- An updated Sec 4 reflecting that closure.
+- Everything else this section previously listed (MLP fairness,
+  additional epsilons, threshold recalibration, the manuscript trace)
+  is done — see Sec 3 Part 2 and `docs/audit/manuscript_value_trace.md`.

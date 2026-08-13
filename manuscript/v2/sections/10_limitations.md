@@ -3,33 +3,29 @@
 Carried forward verbatim from `docs/audit/remediation_plan.md` open
 items — not resolved by this document, only disclosed:
 
-1. **Phase 8 results are an initial, narrow pass, not an exhaustive
-   final analysis.** Track 1's full prespecified grid ran (both
-   architectures, all epsilons, all seeds), and Track 2 ran a
-   documented, reduced grid (compute-cost driven). The fairness
-   analysis so far covers only the logistic architecture at two
-   illustrative configurations, one noise seed, and a reduced
-   bootstrap count. Extending fairness to the MLP architecture, more
-   epsilon values, and Track 2, and running Track 2's full
-   prespecified grid, remain to be done.
+1. **Track 2's full prespecified grid has not been run** (~6.5h,
+   SVM-dominated) — a deliberate, documented choice rather than an
+   oversight; the reduced grid actually run (`scripts/
+   run_track2_reduced.py`) stands as the secondary track's result.
+   Track 1 and the fairness analysis, by contrast, now cover both
+   architectures and the full epsilon grid (item 1a below).
 1a. **Default-threshold sensitivity collapses under DP-SGD in this
-   class-imbalanced setting (~7.5% DR prevalence), a real and
-   important observed finding, not a pipeline defect.** At the
-   standard 0.5 classification threshold, Track 1's DP-SGD models show
-   sensitivity ≈0 across essentially every tested epsilon (1.0-8.0),
-   for both architectures, while ROC-AUC remains ≈0.85-0.90 —
-   indicating the underlying probability ranking is retained but the
-   default threshold makes the model non-functional as a screening
-   tool. The non-private baseline is not immune either: sensitivity is
-   also ≈0 for large low-prevalence subgroups (e.g. the NonDiabetic
-   stratum, `outputs/fairness/subgroup_metrics_summary.csv`). This is
-   precisely the scenario `brset_dp_pipeline/fairness/
-   nested_threshold_runner.py` (Phase 6) was built to address; a
-   threshold-recalibrated re-analysis is needed before drawing any
-   sensitivity-disparity conclusion under DP-SGD specifically, and is
-   not yet done for the Track 1 PyTorch models (the nested-threshold
-   runner currently targets the sklearn-style `predict_proba`
-   interface used by Track 2 and the non-private comparator).
+   class-imbalanced setting (~7.5% DR prevalence) — a real finding,
+   since resolved by threshold recalibration, not left unaddressed.**
+   At the standard 0.5 classification threshold, Track 1's DP-SGD
+   models showed sensitivity ≈0 across essentially every tested
+   epsilon, for both architectures, while ROC-AUC remained ≈0.85-0.90.
+   `brset_dp_pipeline/privacy/dpsgd_nested_threshold.py` extends
+   Phase 6's inner-train/inner-validation threshold-calibration
+   discipline to the Track 1 DP-SGD models specifically (proven
+   test-fold-independent the same way the sklearn version was);
+   re-running Track 1 with a calibrated threshold recovers sensitivity
+   to 0.81-0.85 across every epsilon, both architectures (`outputs/
+   track1_formal_dp/threshold_recalibrated_summary.csv`), confirming
+   the collapse was a threshold artifact, not a failure of the
+   DP-SGD models to learn a useful discriminator. The expanded
+   fairness analysis (`outputs/fairness/gap_summary_expanded.csv`)
+   uses these calibrated predictions throughout.
 2. **Missing-value handling: complete-case analysis.** An earlier
    ad-hoc smoke check incorrectly reported ~34% of patients missing a
    primary feature value; that was traced to a bug in the check script
@@ -51,7 +47,22 @@ items — not resolved by this document, only disclosed:
    accounting.** No trained model weights are exported; if release
    were ever planned, composition across released models and any
    privacy cost of model/configuration selection would need explicit
-   accounting not currently implemented.
+   accounting not currently implemented. **This extends explicitly to
+   the calibrated threshold itself (item 1a):** the threshold is a
+   data-dependent statistic derived from a DP-trained inner model's
+   scores, and if released alongside a model its own privacy cost is
+   not accounted for here.
+5a. **DP's effect on subgroup fairness gaps is heterogeneous and
+   non-monotonic across demographic axes for this task/model/
+   mechanism — not a single directional finding.** Relative to the
+   non-private baseline, the sex sensitivity gap *increases* under DP
+   (~0.001 → ~0.07-0.09, stable across epsilon, both architectures)
+   while the diabetes-status gap *decreases substantially* (~0.33-0.35
+   → ~0.02-0.07); age_band increases moderately; the three-way
+   intersection gap stays large throughout (`outputs/fairness/
+   gap_summary_expanded.csv`). This should not be summarized as either
+   "DP worsens fairness" or "DP improves fairness" without specifying
+   which axis.
 6. **Track 1 uses `secure_mode=False`** (Opacus's non-cryptographic
    RNG), appropriate for research evaluation but not for a production
    deployment.
