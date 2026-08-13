@@ -1,0 +1,17 @@
+architecture,target_epsilon,threshold_policy,n_predictions,n_unique_patients,accuracy,sensitivity,specificity
+logistic,1.0,default_0.5,42620,8524,0.9255,0.0,1.0
+logistic,1.0,nested_calibrated,42620,8524,0.7698,0.852,0.7632
+logistic,2.0,default_0.5,42620,8524,0.9255,0.0,1.0
+logistic,2.0,nested_calibrated,42620,8524,0.7687,0.851,0.7621
+logistic,4.0,default_0.5,42620,8524,0.9255,0.0,1.0
+logistic,4.0,nested_calibrated,42620,8524,0.7789,0.8472,0.7734
+logistic,8.0,default_0.5,42620,8524,0.9255,0.0,1.0
+logistic,8.0,nested_calibrated,42620,8524,0.7816,0.8381,0.7771
+mlp,1.0,default_0.5,42620,8524,0.9255,0.0,1.0
+mlp,1.0,nested_calibrated,42620,8524,0.7844,0.8466,0.7794
+mlp,2.0,default_0.5,42620,8524,0.9255,0.0,1.0
+mlp,2.0,nested_calibrated,42620,8524,0.7963,0.8365,0.7931
+mlp,4.0,default_0.5,42620,8524,0.9255,0.0,1.0
+mlp,4.0,nested_calibrated,42620,8524,0.803,0.8157,0.802
+mlp,8.0,default_0.5,42620,8524,0.9255,0.0,1.0
+mlp,8.0,nested_calibrated,42620,8524,0.8067,0.8079,0.8066
