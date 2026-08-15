@@ -50,12 +50,16 @@ from brset_dp_pipeline.evaluation.patient_overlap import (
 )
 from brset_dp_pipeline.fairness.thresholds import (
     apply_threshold,
+    select_threshold_for_target_sensitivity_with_fallback,
     select_threshold_youden,
 )
 from brset_dp_pipeline.privacy.bounds import bounded_scale, bounded_scale_train_test
 from brset_dp_pipeline.privacy.dpsgd_runner import NoValidFoldsError, train_one_fold_dp
 
 logger = logging.getLogger(__name__)
+
+THRESHOLD_POLICY_YOUDEN = "nested_youden"
+THRESHOLD_POLICY_SENSITIVITY_TARGET = "nested_sensitivity_target"
 
 
 def run_outer_cv_dp_with_nested_threshold(
@@ -72,9 +76,19 @@ def run_outer_cv_dp_with_nested_threshold(
     batch_size: int,
     max_grad_norm: float,
     noise_seed: int,
+    threshold_policy: str = THRESHOLD_POLICY_YOUDEN,
+    target_sensitivity: float | None = None,
     inner_val_fraction: float = 0.2,
     inner_split_seed: int = 0,
 ) -> tuple[pd.DataFrame, list[dict], list]:
+    if (
+        threshold_policy == THRESHOLD_POLICY_SENSITIVITY_TARGET
+        and target_sensitivity is None
+    ):
+        raise ValueError(
+            "target_sensitivity is required when "
+            "threshold_policy == THRESHOLD_POLICY_SENSITIVITY_TARGET"
+        )
     assert_no_leakage(feature_cols)
     if target_col in feature_cols or patient_id_col in feature_cols:
         raise ValueError("target/patient id column must not be in feature_cols")
@@ -159,7 +173,18 @@ def run_outer_cv_dp_with_nested_threshold(
                 max_grad_norm,
                 noise_seed,
             )
-            threshold = select_threshold_youden(y_inner_val, inner_val_proba)
+            target_achieved = None
+            achieved_sensitivity = None
+            if threshold_policy == THRESHOLD_POLICY_YOUDEN:
+                threshold = select_threshold_youden(y_inner_val, inner_val_proba)
+            else:
+                assert target_sensitivity is not None  # validated above
+                result = select_threshold_for_target_sensitivity_with_fallback(
+                    y_inner_val, inner_val_proba, target_sensitivity
+                )
+                threshold = result["threshold"]
+                target_achieved = result["target_achieved"]
+                achieved_sensitivity = result["achieved_sensitivity"]
         except (ValueError, RuntimeError) as e:
             failures.append(
                 {
@@ -213,6 +238,7 @@ def run_outer_cv_dp_with_nested_threshold(
                     "repeat_idx": f.repeat_idx,
                     "split_idx": f.split_idx,
                     "architecture": architecture,
+                    "privacy_track": "track1_formal_dp",
                     "target_epsilon": target_epsilon,
                     "noise_seed": noise_seed,
                     "patient_group_id": pid,
@@ -221,6 +247,9 @@ def run_outer_cv_dp_with_nested_threshold(
                     "y_pred_default_threshold": int(yp_default),
                     "y_pred_nested_threshold": int(yp_nested),
                     "selected_threshold": float(threshold),
+                    "threshold_policy": threshold_policy,
+                    "inner_split_seed": inner_split_seed,
+                    "model_seed": noise_seed,
                 }
             )
         fold_reports.append(
@@ -228,7 +257,11 @@ def run_outer_cv_dp_with_nested_threshold(
                 "fold_id": f.fold_id,
                 "config_id": config_id,
                 "status": "ok",
+                "threshold_policy": threshold_policy,
                 "selected_threshold": float(threshold),
+                "target_sensitivity": target_sensitivity,
+                "target_achieved": target_achieved,
+                "achieved_sensitivity": achieved_sensitivity,
                 "achieved_epsilon": record.achieved_epsilon,
                 "delta": record.delta,
                 "n_inner_train": len(y_inner_train),
