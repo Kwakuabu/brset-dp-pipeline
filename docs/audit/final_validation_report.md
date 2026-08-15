@@ -1,21 +1,23 @@
-# Final Validation Report (Interim — Track 2 Full Grid Deliberately Deferred)
+# Final Validation Report
 
-**This report is still interim, in one specific respect.** It
-validates Phases 1–7 (methodology design, implementation, synthetic-
-data testing) plus a two-part Phase 8 real-data pass (2026-08-12/13,
-authorised by explicit user instruction). Part 1: Track 1's full
-prespecified grid, Track 2's grid (reduced, documented reason), and an
-initial narrow fairness pass. Part 2 (closing out three of that pass's
-four open items): a threshold-calibrated re-analysis of Track 1, and a
-fairness analysis expanded to both architectures across the full
-epsilon grid using those calibrated predictions, plus this report's
-value-by-value manuscript trace (`docs/audit/
-manuscript_value_trace.md`). This is real, non-fabricated output, not
-a placeholder. **What remains open by deliberate choice, not
-oversight:** Track 2's full prespecified grid (~6.5h, SVM-dominated)
-— offered to the user as a background option and not requested; the
-currently-committed reduced grid stands as the secondary track's
-result. This document must be updated again if that grid is run.
+**All prespecified primary-analysis scope is now complete on both
+privacy tracks.** This report validates Phases 1–7 (methodology
+design, implementation, synthetic-data testing) plus a three-part
+Phase 8 real-data pass (2026-08-12 through 2026-08-14, authorised by
+explicit user instruction). Part 1: Track 1's full prespecified grid,
+Track 2's grid (reduced, documented reason), and an initial narrow
+fairness pass. Part 2 (closing out three of that pass's four open
+items): a threshold-calibrated re-analysis of Track 1, and a fairness
+analysis expanded to both architectures across the full epsilon grid
+using those calibrated predictions, plus this report's value-by-value
+manuscript trace (`docs/audit/manuscript_value_trace.md`). Part 3:
+Track 2's full prespecified grid (`configs/privacy_track2.yaml` — 4
+architectures x 2 mechanisms x 15 epsilons x 5 replicates x 25 folds =
+15,000 combinations, 0 failures, `scripts/run_track2_full.py`), which
+supersedes the earlier documented compute-cost reduction as the
+primary Track 2 result (the reduced grid is retained in the repository
+and manuscript as a secondary, smaller-scope cross-check). This is
+real, non-fabricated output, not a placeholder.
 
 ## 1. What was audited and what was built
 
@@ -87,7 +89,9 @@ credentialed access — `docs/governance/data_access_and_ethics.md`).
   `configs/privacy_track2.yaml` for a documented, measured reason (the
   full grid was timed at ~6.5h, SVM dominating at ~4.4s/combination) —
   ran 4 architectures × 2 mechanisms × 6 epsilons × 3 replicates × 5
-  folds instead. **0 training failures.**
+  folds instead. **0 training failures.** (Superseded as the primary
+  Track 2 result by the full-grid run in Sec 3 Part 3 below; retained
+  here as a secondary cross-check.)
 - **Fairness** (`scripts/run_fairness_analysis.py`): shared-model
   analysis (demographics attached post-hoc, never used to retrain),
   logistic architecture, non-private baseline vs. one illustrative
@@ -158,29 +162,72 @@ a universal claim in either direction — see `outputs/fairness/
 gap_summary_expanded.csv` for the full table with bootstrap CIs and
 Holm-corrected p-values.
 
+### Part 3 (2026-08-13/14): Track 2's full prespecified grid
+
+`scripts/run_track2_full.py` ran Track 2's grid exactly as specified
+in `configs/privacy_track2.yaml`, with no reduction: 4 architectures ×
+2 mechanisms × 15 epsilons × 5 replicates × 25 folds = 15,000
+combinations, **0 training failures**. This supersedes
+`scripts/run_track2_reduced.py`'s output as the primary Track 2
+result; the reduced-grid output remains in the repository and the
+manuscript's Results section as a secondary, smaller-scope
+cross-check, not deleted or overwritten.
+
+The run was executed as 120 checkpointed chunks (one per architecture
+× mechanism × epsilon combination, each covering all 5 replicates ×
+25 folds) across several separate process launches between
+2026-08-13 and 2026-08-14, after this execution environment was
+repeatedly observed to kill long-running background processes at
+roughly the 30-40 minute mark (cause not fully diagnosed — no OOM, no
+reboot, and no sleep event found in system logs for any of the
+kills). Per-chunk seeds are content-keyed via `derive_child_seed`
+(`brset_dp_pipeline/privacy/perturbation.py` — same master seed +
+same (architecture, mechanism, epsilon, fold, replicate) key always
+derives the same seed, regardless of execution order or how the grid
+is partitioned across process launches), so splitting the run into
+chunks and resuming across sessions is bit-for-bit equivalent to one
+uninterrupted run. Chunk-level checkpoints are written atomically
+(temp file + rename) so a kill mid-write never leaves a checkpoint
+file that exists but is truncated. The script only writes the final
+combined `outputs/track2_perturbation_robustness/full/{summary,
+composition_summary}.csv` once all 120 chunks are confirmed present
+on disk; a partial run never produces a file that looks like a
+complete result.
+
+**Finding: the full grid confirms the reduced grid's
+architecture-level pattern held across the finer 15-point epsilon
+resolution.** Across all epsilons, SVM alone retains meaningful
+sensitivity under perturbation (mean ≈0.79, range ≈0.69-0.90 across
+the grid) while Logistic Regression, Random Forest, and MLP collapse
+toward ~0 sensitivity (Random Forest: exactly 0.0 at every tested
+epsilon) despite retaining high accuracy — the same default-threshold
+screening-classifier failure mode already documented for Track 1
+(Sec 3 Part 2 above), now confirmed on the full epsilon grid rather
+than the reduced grid's 6 points. See `outputs/
+track2_perturbation_robustness/full/summary.csv` for the complete
+per-(architecture, mechanism, epsilon) table.
+
 ## 4. Known unresolved items (carried forward, not silently dropped)
 
-1. **Track 2's full prespecified grid has not been run** (~6.5h,
-   SVM-dominated) — a deliberate choice, offered to the user and not
-   requested, not an oversight. The currently-committed reduced grid
-   (documented reason) stands as the secondary track's result.
-2. **Image-quality field semantics unverified** against an
+1. **Image-quality field semantics unverified** against an
    authoritative BRSET data dictionary.
-3. **`n_non_dr_diagnoses` concurrency caveat** — same grading session
+2. **`n_non_dr_diagnoses` concurrency caveat** — same grading session
    as the DR target.
-4. **Track 1 model-release composition accounting not implemented**
+3. **Track 1 model-release composition accounting not implemented**
    (no model weights are exported, so this is currently moot, but
    would need to be built before any release). This now also covers
    the threshold-selection step itself (Sec 3 Part 2) — its own
    release cost is likewise not accounted for, documented as an
    extension of this same limitation, not a new one.
-5. **Track 2 provides no complete formal local-DP proof** — a
-   documented scope limit, not an oversight.
-6. **BRSET's full legal DUA text was not read clause-by-clause** —
+4. **Track 2 provides no complete formal local-DP proof** — a
+   documented scope limit, not an oversight. (Track 2's *grid* is now
+   full-scope — see Sec 3 Part 3 — this item is about the mechanism's
+   theoretical guarantee, not the experiment's coverage.)
+5. **BRSET's full legal DUA text was not read clause-by-clause** —
    only the PhysioNet listing's summary metadata was verified.
-7. **Whether this analysis needs separate institutional review** is
+6. **Whether this analysis needs separate institutional review** is
    explicitly not determined by this repository's documentation.
-8. **No unified CLI** for the corrected pipeline yet — components are
+7. **No unified CLI** for the corrected pipeline yet — components are
    composed programmatically (see README and
    `manuscript/v2/sections/09_reproducibility.md`).
 
@@ -188,7 +235,9 @@ Holm-corrected p-values.
 fairness and additional epsilon values (Sec 3 Part 2); a
 threshold-recalibrated Track 1 re-analysis (Sec 3 Part 2); the
 value-by-value manuscript trace (`docs/audit/
-manuscript_value_trace.md`).
+manuscript_value_trace.md`); Track 2's full prespecified grid
+(Sec 3 Part 3) — the only remaining scope limit named in the previous
+version of this report.
 
 ## 5. Correction to a previously reported Phase 4 finding
 
@@ -218,12 +267,14 @@ python3 manuscript/v2/build_manuscript_v2.py
 
 All pass as of the commit this file was added in.
 
-## 7. What remains, if Track 2's full grid is ever run
+## 7. Status
 
-- Track 2's full prespecified grid (`configs/privacy_track2.yaml`),
-  or an explicitly further-justified reduction if the full grid
-  remains infeasible.
-- An updated Sec 4 reflecting that closure.
-- Everything else this section previously listed (MLP fairness,
-  additional epsilons, threshold recalibration, the manuscript trace)
-  is done — see Sec 3 Part 2 and `docs/audit/manuscript_value_trace.md`.
+Every item this section previously tracked as remaining (Track 2's
+full prespecified grid, MLP fairness and additional epsilons,
+threshold recalibration, the value-by-value manuscript trace) is now
+done — see Sec 3 Parts 1–3 and `docs/audit/manuscript_value_trace.md`.
+What remains outstanding is Sec 4's list of items that are documented
+scope limits or open questions by nature, not scheduled work items
+(the formal local-DP proof for Track 2, model-release composition
+accounting, unverified BRSET field semantics, and the institutional-
+review determination this repository explicitly does not make).

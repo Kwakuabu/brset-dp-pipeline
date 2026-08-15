@@ -91,6 +91,26 @@ def patient_level_bootstrap(
     }
 
 
+def _max_min_gap(df: pd.DataFrame, group_by, metric_fn) -> float:
+    """Shared max-min gap statistic: metric_fn(group_df) -> float,
+    applied per group, gap = max - min across groups with a non-NaN
+    value (a group with too few non-NaN values in a given replicate
+    is EXCLUDED from that replicate's gap, never treated as zero).
+    `group_by` may be a column name in df, or any array-like of the
+    same length as df (both are valid pandas groupby() inputs) -- the
+    array-like form lets permutation_gap_p_value reuse this exact
+    logic against a permuted label array without copying or mutating
+    df."""
+    vals = []
+    for _name, g in df.groupby(group_by, observed=True):
+        v = metric_fn(g)
+        if v == v:  # not NaN
+            vals.append(v)
+    if len(vals) < 2:
+        return np.nan
+    return max(vals) - min(vals)
+
+
 def bootstrap_gap_directly(
     oof_df_with_groups: pd.DataFrame,
     group_col: str,
@@ -107,18 +127,91 @@ def bootstrap_gap_directly(
     gap_lo = best.ci_lower - worst.ci_upper). metric_fn(group_df) ->
     float, applied to each group's resampled rows within one
     replicate; groups with fewer than 2 non-NaN values in a replicate
-    are excluded from that replicate's gap (not treated as zero)."""
+    are excluded from that replicate's gap (not treated as zero).
 
-    def gap_statistic(df):
-        vals = []
-        for _name, g in df.groupby(group_col, observed=True):
-            v = metric_fn(g)
-            if v == v:  # not NaN
-                vals.append(v)
-        if len(vals) < 2:
-            return np.nan
-        return max(vals) - min(vals)
-
+    This function's bootstrap distribution is appropriate for a CI
+    (how much would this gap vary under patient resampling) but must
+    NOT be fed to bootstrap_p_value() to test "is the gap zero" --
+    see permutation_gap_p_value() below for why, and for the correct
+    significance test for this statistic."""
     return patient_level_bootstrap(
-        oof_df_with_groups, gap_statistic, n_boot, patient_id_col, ci, random_seed
+        oof_df_with_groups,
+        lambda df: _max_min_gap(df, group_col, metric_fn),
+        n_boot,
+        patient_id_col,
+        ci,
+        random_seed,
     )
+
+
+def permutation_gap_p_value(
+    oof_df_with_group: pd.DataFrame,
+    group_col: str,
+    metric_fn,
+    n_perm: int = 300,
+    patient_id_col: str = "patient_group_id",
+    random_seed: int = 0,
+) -> float:
+    """One-sided permutation p-value for the null hypothesis that
+    group membership is unrelated to the metric, for the max-min GAP
+    statistic computed by _max_min_gap.
+
+    Why this exists (found during manuscript review of the Phase 8
+    real-data run): the obvious-looking approach --
+    bootstrap_p_value(bootstrap_gap_directly(...)["boot_distribution"])
+    -- silently produces the same p-value for every gap regardless of
+    its size. bootstrap_p_value tests whether a statistic's bootstrap
+    (sampling) distribution straddles zero, which is the right test
+    for a SIGNED statistic (e.g. group_A_metric - group_B_metric, which
+    can legitimately land on either side of zero). A max-min GAP is
+    non-negative by construction: with >=2 groups and any real-valued
+    metric, the empirical max will essentially never exactly equal the
+    empirical min, so its bootstrap distribution is (almost) always
+    strictly positive REGARDLESS of whether the true, population-level
+    gap is large or approximately zero -- the "sampling noise floor"
+    alone guarantees significance under that test. bootstrap_p_value
+    itself is correct (see its tests); the bug was applying it to a
+    statistic whose sampling distribution can never straddle zero even
+    under a true null.
+
+    The correct null here is "no association between group membership
+    and outcome" -- i.e. would randomly reassigning the SAME group
+    labels across the SAME patients (preserving group sizes) produce a
+    gap at least as large as the one actually observed? That is what
+    this function tests: permutes patient-level group labels (never
+    row-level -- attach_group_labels's validate="many_to_one" and
+    real-world demographics guarantee one label per patient, so a
+    permutation must move whole patients, never split one patient's
+    repeated rows across two groups within a single replicate),
+    recomputes the max-min gap on each permutation, and reports the
+    continuity-corrected (Davison & Hinkley) one-sided proportion of
+    permuted gaps at least as large as the observed one."""
+    observed_gap = _max_min_gap(oof_df_with_group, group_col, metric_fn)
+    if observed_gap != observed_gap:  # NaN: fewer than 2 groups present
+        return float("nan")
+
+    patient_labels = (
+        oof_df_with_group[[patient_id_col, group_col]]
+        .drop_duplicates(subset=patient_id_col)
+        .set_index(patient_id_col)[group_col]
+    )
+    patient_ids = patient_labels.index.to_numpy()
+    label_values = patient_labels.to_numpy()
+    patient_pos = {pid: i for i, pid in enumerate(patient_ids)}
+    row_pos = oof_df_with_group[patient_id_col].map(patient_pos).to_numpy()
+
+    rng = np.random.default_rng(random_seed)
+    count_ge = 0
+    n_valid = 0
+    for _ in range(n_perm):
+        shuffled = rng.permutation(label_values)
+        permuted_row_labels = shuffled[row_pos]
+        perm_gap = _max_min_gap(oof_df_with_group, permuted_row_labels, metric_fn)
+        if perm_gap == perm_gap:  # not NaN
+            n_valid += 1
+            if perm_gap >= observed_gap:
+                count_ge += 1
+
+    if n_valid == 0:
+        return float("nan")
+    return safe_p_value((count_ge + 1) / (n_valid + 1))

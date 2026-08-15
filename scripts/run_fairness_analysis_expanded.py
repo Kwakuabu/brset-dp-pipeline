@@ -19,7 +19,22 @@ Demographics are attached to already-produced predictions AFTER
 prediction (brset_dp_pipeline/fairness/attach.py) -- this script never
 refits a model. Only aggregate, patient-free group-level statistics
 are written under outputs/fairness/ (safe to commit).
+
+Checkpointed per (config, scheme) -- 70 combinations (10 configs x 7
+schemes). Each combination's dominant cost is bootstrap_gap_directly's
+patient-level CI bootstrap (n_boot=300, pre-existing code, unrelated
+to this script's own permutation_gap_p_value fix), measured at
+roughly 0.86s/replicate for the largest (12-group) scheme on this
+dataset -- about 4-5 minutes per combination, ~4-5 hours total. This
+execution environment has been observed to kill long-running
+background processes at roughly the 30-40 minute mark (see
+scripts/run_track2_full.py's docstring for the same finding); without
+checkpointing, a run this long would lose most of its progress on
+every kill. Re-running this script skips any (config, scheme)
+checkpoint that already exists; final combined outputs are written
+only once every expected checkpoint is present.
 """
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -35,7 +50,7 @@ from brset_dp_pipeline.fairness.disparity import (
 from brset_dp_pipeline.fairness.taxonomy import build_fairness_groups
 from brset_dp_pipeline.statistics.bootstrap import (
     bootstrap_gap_directly,
-    bootstrap_p_value,
+    permutation_gap_p_value,
 )
 from brset_dp_pipeline.statistics.multiplicity import holm_correction
 
@@ -52,11 +67,13 @@ TRACK1_RECAL_OOF_PATH = (
 )
 PATIENT_TABLE_PATH = REPO_ROOT / "data" / "derived" / "real_patient_table.parquet"
 OUTPUTS_DIR = REPO_ROOT / "outputs" / "fairness"
+CHECKPOINT_DIR = REPO_ROOT / "data" / "derived" / "fairness_expanded_checkpoints"
 
 ARCHITECTURES = ["logistic", "mlp"]
 EPSILONS = [1.0, 2.0, 4.0, 8.0]
 SINGLE_NOISE_SEED = 1001
 N_BOOT = 300
+N_PERM = 300
 
 
 def sensitivity_metric(group_df: pd.DataFrame) -> float:
@@ -100,6 +117,67 @@ def load_configs() -> dict:
     return configs
 
 
+def checkpoint_paths(label: str, scheme_name: str) -> tuple[Path, Path]:
+    key = f"{label}__{scheme_name}"
+    return (
+        CHECKPOINT_DIR / f"{key}__gap.json",
+        CHECKPOINT_DIR / f"{key}__group_metrics.csv",
+    )
+
+
+def compute_one(label, architecture, config_oof, scheme_name, scheme):
+    annotated = attach_group_labels(config_oof, scheme.labels, scheme_name)
+    group_metrics = compute_group_metrics(annotated, scheme_name)
+    group_metrics["config"] = label
+    group_metrics["scheme"] = scheme_name
+    group_metrics["architecture"] = architecture
+
+    eo_gap = equal_opportunity_difference(group_metrics)
+    dp_gap = demographic_parity_difference(group_metrics)
+    eodds_gap = equalized_odds_difference(group_metrics)
+    sens_gap_info = max_min_gap(group_metrics, "sensitivity", scheme_name)
+
+    boot = bootstrap_gap_directly(
+        annotated, scheme_name, sensitivity_metric, n_boot=N_BOOT, random_seed=1
+    )
+    # NOT bootstrap_p_value(boot["boot_distribution"]) -- see
+    # permutation_gap_p_value's docstring: a max-min gap is
+    # non-negative by construction, so testing whether its bootstrap
+    # distribution straddles zero is structurally significant
+    # regardless of the true gap size. Permuting group labels across
+    # patients gives the correct null.
+    p_val = permutation_gap_p_value(
+        annotated, scheme_name, sensitivity_metric, n_perm=N_PERM, random_seed=1
+    )
+
+    gap_row = {
+        "config": label,
+        "scheme": scheme_name,
+        "architecture": architecture,
+        "equal_opportunity_gap": round(eo_gap, 4) if eo_gap == eo_gap else None,
+        "demographic_parity_gap": round(dp_gap, 4) if dp_gap == dp_gap else None,
+        "equalized_odds_gap": round(eodds_gap, 4) if eodds_gap == eodds_gap else None,
+        "sensitivity_gap_point_estimate": (
+            round(boot["point_estimate"], 4)
+            if boot["point_estimate"] == boot["point_estimate"]
+            else None
+        ),
+        "sensitivity_gap_ci_lower": (
+            round(boot["ci_lower"], 4) if boot["ci_lower"] == boot["ci_lower"] else None
+        ),
+        "sensitivity_gap_ci_upper": (
+            round(boot["ci_upper"], 4) if boot["ci_upper"] == boot["ci_upper"] else None
+        ),
+        "sensitivity_gap_best_group": sens_gap_info["best_group"],
+        "sensitivity_gap_worst_group": sens_gap_info["worst_group"],
+        "n_stable_groups": sens_gap_info["n_stable_groups"],
+        "permutation_p_value_unadjusted": round(p_val, 6) if p_val == p_val else None,
+        "n_boot": N_BOOT,
+        "n_perm": N_PERM,
+    }
+    return gap_row, group_metrics
+
+
 def main():
     configs = load_configs()
     patient_df = pd.read_parquet(PATIENT_TABLE_PATH).set_index(
@@ -108,86 +186,69 @@ def main():
     schemes = build_fairness_groups(patient_df)
 
     OUTPUTS_DIR.mkdir(parents=True, exist_ok=True)
-    all_group_metrics = []
-    all_gap_rows = []
+    CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
 
-    for label, config_oof in configs.items():
-        architecture = label.split("_", 1)[0]
+    combos = [
+        (label, architecture, scheme_name)
+        for label in configs
+        for architecture in [label.split("_", 1)[0]]
+        for scheme_name in schemes
+    ]
+    total = len(combos)
+    print(f"[fairness-expanded] {total} (config, scheme) combinations", flush=True)
+
+    for label, architecture, scheme_name in combos:
+        gap_path, gm_path = checkpoint_paths(label, scheme_name)
+        if gap_path.exists() and gm_path.exists():
+            continue
+        gap_row, group_metrics = compute_one(
+            label, architecture, configs[label], scheme_name, schemes[scheme_name]
+        )
+        gm_tmp = gm_path.with_suffix(".tmp")
+        group_metrics.to_csv(gm_tmp, index=False)
+        gm_tmp.rename(gm_path)
+        gap_path.write_text(json.dumps(gap_row, indent=2))
+
+        done = sum(
+            1
+            for label_, _, scheme_ in combos
+            if checkpoint_paths(label_, scheme_)[0].exists()
+        )
         print(
-            f"[fairness-expanded] {label}: {len(config_oof)} predictions, "
-            f"{config_oof['patient_group_id'].nunique()} unique patients",
+            f"[fairness-expanded] {label}/{scheme_name} done -- {done}/{total}",
             flush=True,
         )
 
-        gap_pvals = {}
-        for scheme_name, scheme in schemes.items():
-            annotated = attach_group_labels(config_oof, scheme.labels, scheme_name)
-            group_metrics = compute_group_metrics(annotated, scheme_name)
-            group_metrics["config"] = label
-            group_metrics["scheme"] = scheme_name
-            group_metrics["architecture"] = architecture
-            all_group_metrics.append(group_metrics)
+    done = sum(
+        1
+        for label_, _, scheme_ in combos
+        if checkpoint_paths(label_, scheme_)[0].exists()
+    )
+    if done < total:
+        print(
+            f"[fairness-expanded] {total - done} combinations remain -- "
+            f"NOT finalizing outputs yet. Re-run this script to resume.",
+            flush=True,
+        )
+        return
 
-            eo_gap = equal_opportunity_difference(group_metrics)
-            dp_gap = demographic_parity_difference(group_metrics)
-            eodds_gap = equalized_odds_difference(group_metrics)
-            sens_gap_info = max_min_gap(group_metrics, "sensitivity", scheme_name)
+    all_gap_rows = []
+    all_group_metrics = []
+    for label, _architecture, scheme_name in combos:
+        gap_path, gm_path = checkpoint_paths(label, scheme_name)
+        all_gap_rows.append(json.loads(gap_path.read_text()))
+        all_group_metrics.append(pd.read_csv(gm_path))
 
-            boot = bootstrap_gap_directly(
-                annotated, scheme_name, sensitivity_metric, n_boot=N_BOOT, random_seed=1
-            )
-            p_val = bootstrap_p_value(boot["boot_distribution"])
-            gap_pvals[scheme_name] = p_val
-
-            all_gap_rows.append(
-                {
-                    "config": label,
-                    "scheme": scheme_name,
-                    "architecture": architecture,
-                    "equal_opportunity_gap": (
-                        round(eo_gap, 4) if eo_gap == eo_gap else None
-                    ),
-                    "demographic_parity_gap": (
-                        round(dp_gap, 4) if dp_gap == dp_gap else None
-                    ),
-                    "equalized_odds_gap": (
-                        round(eodds_gap, 4) if eodds_gap == eodds_gap else None
-                    ),
-                    "sensitivity_gap_point_estimate": (
-                        round(boot["point_estimate"], 4)
-                        if boot["point_estimate"] == boot["point_estimate"]
-                        else None
-                    ),
-                    "sensitivity_gap_ci_lower": (
-                        round(boot["ci_lower"], 4)
-                        if boot["ci_lower"] == boot["ci_lower"]
-                        else None
-                    ),
-                    "sensitivity_gap_ci_upper": (
-                        round(boot["ci_upper"], 4)
-                        if boot["ci_upper"] == boot["ci_upper"]
-                        else None
-                    ),
-                    "sensitivity_gap_best_group": sens_gap_info["best_group"],
-                    "sensitivity_gap_worst_group": sens_gap_info["worst_group"],
-                    "n_stable_groups": sens_gap_info["n_stable_groups"],
-                    "bootstrap_p_value_unadjusted": (
-                        round(p_val, 6) if p_val == p_val else None
-                    ),
-                    "n_boot": N_BOOT,
-                }
-            )
-            print(f"  [{label}] scheme={scheme_name} done", flush=True)
-
-        scheme_names = list(gap_pvals.keys())
-        raw_p = [gap_pvals[s] for s in scheme_names]
+    # Holm correction per config, across that config's 7 schemes --
+    # cheap, so recomputed fresh here rather than checkpointed.
+    by_config: dict = {}
+    for row in all_gap_rows:
+        by_config.setdefault(row["config"], []).append(row)
+    for _label, rows in by_config.items():
+        raw_p = [r["permutation_p_value_unadjusted"] for r in rows]
         adjusted_p = holm_correction(raw_p)
-        adj_map = dict(zip(scheme_names, adjusted_p))
-        for row in all_gap_rows:
-            if row["config"] == label:
-                row["bootstrap_p_value_holm_adjusted"] = round(
-                    adj_map[row["scheme"]], 6
-                )
+        for row, adj in zip(rows, adjusted_p):
+            row["permutation_p_value_holm_adjusted"] = round(adj, 6)
 
     group_metrics_df = pd.concat(all_group_metrics, ignore_index=True)
     gap_summary_df = pd.DataFrame(all_gap_rows)
@@ -198,12 +259,14 @@ def main():
     gap_summary_df.to_csv(OUTPUTS_DIR / "gap_summary_expanded.csv", index=False)
 
     print(
-        f"\nWrote {OUTPUTS_DIR / 'subgroup_metrics_summary_expanded.csv'} "
-        f"({len(group_metrics_df)} rows)"
+        f"\n[fairness-expanded] ALL {total} combinations complete. "
+        "Final outputs written:"
     )
     print(
-        f"Wrote {OUTPUTS_DIR / 'gap_summary_expanded.csv'} ({len(gap_summary_df)} rows)"
+        f"  {OUTPUTS_DIR / 'subgroup_metrics_summary_expanded.csv'} "
+        f"({len(group_metrics_df)} rows)"
     )
+    print(f"  {OUTPUTS_DIR / 'gap_summary_expanded.csv'} ({len(gap_summary_df)} rows)")
 
 
 if __name__ == "__main__":

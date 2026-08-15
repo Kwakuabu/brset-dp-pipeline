@@ -16,7 +16,7 @@ section before anything else in this README.**
 | | |
 |---|---|
 | **Corrected methodology** | Implemented and validated against synthetic fixtures. See `docs/audit/remediation_plan.md` for the phase-by-phase status of every fix. |
-| **Real-data results** | **A two-part Phase 8 real-data run has completed** (2026-08-12/13, authorised by explicit instruction): Track 1's full prespecified grid (both architectures, all epsilons, all seeds) at both the default and a held-out-calibrated threshold; a fairness analysis covering both architectures across the full epsilon grid; Track 2's grid (reduced for a documented compute-cost reason — a deliberate, offered-but-not-requested scope limit, not an oversight). Real, not fabricated. See `docs/audit/remediation_plan.md` Phase 8, `docs/audit/final_validation_report.md`, and `docs/audit/manuscript_value_trace.md`. Any number in this repository's *legacy* files was produced by the pre-remediation methodology and must never be cited. |
+| **Real-data results** | **A three-part Phase 8 real-data run has completed** (2026-08-12 through 2026-08-14, authorised by explicit instruction): Track 1's full prespecified grid (both architectures, all epsilons, all seeds) at both the default and a held-out-calibrated threshold; a fairness analysis covering both architectures across the full epsilon grid; Track 2's full prespecified grid (all four architectures, both mechanisms, all 15 epsilons, 5 replicates, 25 folds — 15,000 combinations, 0 failures), which supersedes an earlier compute-cost-reduced grid now retained only as a secondary cross-check. No remaining scope limits on either privacy track's grid coverage. Real, not fabricated. See `docs/audit/remediation_plan.md` Phase 8, `docs/audit/final_validation_report.md`, and `docs/audit/manuscript_value_trace.md`. Any number in this repository's *legacy* files was produced by the pre-remediation methodology and must never be cited. |
 | **Legacy pipeline** | The original ETL + DP experiments (`src/`, `experiment_e*.py`, `build_manuscript*.py`, `generate_*.py`) are frozen, marked LEGACY in-file, and preserved for provenance only — see `docs/audit/current_methodology_audit.md`. |
 
 Three distinct things live in this repository. Do not confuse them:
@@ -114,7 +114,8 @@ tested scripts used for the Phase 8 real-data run:
 ```bash
 python3 scripts/build_real_patient_table.py     # patient-level table + fingerprint
 python3 scripts/run_track1_full.py              # Track 1, full prespecified grid
-python3 scripts/run_track2_reduced.py           # Track 2, documented reduced grid
+python3 scripts/run_track2_reduced.py           # Track 2, reduced grid (secondary cross-check)
+python3 scripts/run_track2_full.py               # Track 2, full prespecified grid (primary result)
 python3 scripts/run_fairness_analysis.py        # shared-model fairness analysis
 python3 manuscript/v2/build_manuscript_v2.py    # rebuild the manuscript from the results
 ```
@@ -192,12 +193,13 @@ python3 manuscript/v2/build_manuscript_v2.py
 
 Methods sections are populated now (patient-level unit of analysis,
 feature provenance, formal privacy definition, fairness evaluation,
-statistical plan). **Results shows real Phase 8 output**, 12 tables
+statistical plan). **Results shows real Phase 8 output**, 14 tables
 covering Track 1's full grid (default and threshold-calibrated),
-Track 2's reduced grid, and fairness across both architectures and the
-full epsilon grid (see `docs/audit/remediation_plan.md` Phase 8 and
-`docs/audit/manuscript_value_trace.md`); **Conclusion still renders
-"PENDING CORRECTED ANALYSIS"** by design — the builder never
+Track 2's full prespecified grid (primary result) and reduced grid
+(secondary cross-check), and fairness across both architectures and
+the full epsilon grid (see `docs/audit/remediation_plan.md` Phase 8
+and `docs/audit/manuscript_value_trace.md`); **Conclusion still
+renders "PENDING CORRECTED ANALYSIS"** by design — the builder never
 auto-generates interpretive claims from numbers; that synthesis is a
 human authorship task informed by, not generated from, these tables.
 The builder never reads from `outputs/legacy_pre_methodology_v2/` and

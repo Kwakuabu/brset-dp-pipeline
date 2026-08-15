@@ -3,13 +3,7 @@
 Carried forward verbatim from `docs/audit/remediation_plan.md` open
 items — not resolved by this document, only disclosed:
 
-1. **Track 2's full prespecified grid has not been run** (~6.5h,
-   SVM-dominated) — a deliberate, documented choice rather than an
-   oversight; the reduced grid actually run (`scripts/
-   run_track2_reduced.py`) stands as the secondary track's result.
-   Track 1 and the fairness analysis, by contrast, now cover both
-   architectures and the full epsilon grid (item 1a below).
-1a. **Default-threshold sensitivity collapses under DP-SGD in this
+1. **Default-threshold sensitivity collapses under DP-SGD in this
    class-imbalanced setting (~7.5% DR prevalence) — a real finding,
    since resolved by threshold recalibration, not left unaddressed.**
    At the standard 0.5 classification threshold, Track 1's DP-SGD
@@ -48,11 +42,11 @@ items — not resolved by this document, only disclosed:
    were ever planned, composition across released models and any
    privacy cost of model/configuration selection would need explicit
    accounting not currently implemented. **This extends explicitly to
-   the calibrated threshold itself (item 1a):** the threshold is a
+   the calibrated threshold itself (item 1):** the threshold is a
    data-dependent statistic derived from a DP-trained inner model's
    scores, and if released alongside a model its own privacy cost is
    not accounted for here.
-5a. **DP's effect on subgroup fairness gaps is heterogeneous and
+6. **DP's effect on subgroup fairness gaps is heterogeneous and
    non-monotonic across demographic axes for this task/model/
    mechanism — not a single directional finding.** Relative to the
    non-private baseline, the sex sensitivity gap *increases* under DP
@@ -63,15 +57,25 @@ items — not resolved by this document, only disclosed:
    gap_summary_expanded.csv`). This should not be summarized as either
    "DP worsens fairness" or "DP improves fairness" without specifying
    which axis.
-6. **Track 1 uses `secure_mode=False`** (Opacus's non-cryptographic
+7. **Track 1 uses `secure_mode=False`** (Opacus's non-cryptographic
    RNG), appropriate for research evaluation but not for a production
    deployment.
-7. **Track 2 provides no complete formal local-DP proof** — it is
+8. **Track 2 provides no complete formal local-DP proof** — it is
    presented as a noise-robustness sensitivity analysis, not a formal
-   privacy guarantee, and uses basic (not RDP) composition.
-8. **BRSET's full legal DUA text was not read clause-by-clause** as
+   privacy guarantee, and uses basic (not RDP) composition. This is a
+   scope limit on the *mechanism's theoretical guarantee*, not on
+   experimental coverage: Track 2's grid is now the full prespecified
+   one (`configs/privacy_track2.yaml` — 4 architectures x 2 mechanisms
+   x 15 epsilons x 5 replicates x 25 folds, 0 failures, `outputs/
+   track2_perturbation_robustness/full/summary.csv`), which confirms
+   the same architecture-dependent, default-threshold performance
+   collapse documented in item 1 for Track 1: only SVM retains
+   meaningful sensitivity under perturbation across the full epsilon
+   grid (mean ≈0.79), while Logistic Regression, Random Forest, and
+   MLP collapse toward ~0 sensitivity despite retaining high accuracy.
+9. **BRSET's full legal DUA text was not read clause-by-clause** as
    part of this remediation — only the PhysioNet listing's summary
    metadata was verified (`docs/governance/data_access_and_ethics.md`).
-9. **Whether this analysis requires separate institutional review is
+10. **Whether this analysis requires separate institutional review is
    not determined here** — see `docs/governance/
    data_access_and_ethics.md` Sec 4.

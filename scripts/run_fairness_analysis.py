@@ -29,7 +29,7 @@ from brset_dp_pipeline.fairness.disparity import (
 from brset_dp_pipeline.fairness.taxonomy import build_fairness_groups
 from brset_dp_pipeline.statistics.bootstrap import (
     bootstrap_gap_directly,
-    bootstrap_p_value,
+    permutation_gap_p_value,
 )
 from brset_dp_pipeline.statistics.multiplicity import holm_correction
 
@@ -48,6 +48,7 @@ CONFIGS_TO_ANALYSE = [("nonprivate", "nonprivate"), (2.0, "eps_2.0")]
 # documented rather than silently retried at the same size.
 SINGLE_NOISE_SEED = 1001
 N_BOOT = 300
+N_PERM = 300
 
 
 def sensitivity_metric(group_df: pd.DataFrame) -> float:
@@ -107,7 +108,17 @@ def main():
             boot = bootstrap_gap_directly(
                 annotated, scheme_name, sensitivity_metric, n_boot=N_BOOT, random_seed=1
             )
-            p_val = bootstrap_p_value(boot["boot_distribution"])
+            # NOT bootstrap_p_value(boot["boot_distribution"]) -- a
+            # max-min gap is non-negative by construction, so its
+            # bootstrap (sampling) distribution is almost never
+            # centered on zero even when the true gap is tiny, making
+            # that test structurally significant regardless of gap
+            # size (see permutation_gap_p_value's docstring). The
+            # correct test permutes group labels across patients to
+            # build a genuine null distribution for this statistic.
+            p_val = permutation_gap_p_value(
+                annotated, scheme_name, sensitivity_metric, n_perm=N_PERM, random_seed=1
+            )
             gap_pvals[scheme_name] = p_val
             print(f"  [{label}] scheme={scheme_name} done", flush=True)
 
@@ -143,10 +154,11 @@ def main():
                     "sensitivity_gap_best_group": sens_gap_info["best_group"],
                     "sensitivity_gap_worst_group": sens_gap_info["worst_group"],
                     "n_stable_groups": sens_gap_info["n_stable_groups"],
-                    "bootstrap_p_value_unadjusted": (
+                    "permutation_p_value_unadjusted": (
                         round(p_val, 6) if p_val == p_val else None
                     ),
                     "n_boot": N_BOOT,
+                    "n_perm": N_PERM,
                 }
             )
 
@@ -157,7 +169,7 @@ def main():
         adj_map = dict(zip(scheme_names, adjusted_p))
         for row in all_gap_rows:
             if row["config"] == label:
-                row["bootstrap_p_value_holm_adjusted"] = round(
+                row["permutation_p_value_holm_adjusted"] = round(
                     adj_map[row["scheme"]], 6
                 )
 

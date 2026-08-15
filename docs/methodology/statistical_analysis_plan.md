@@ -62,6 +62,33 @@ Figure/table generation (Phase 7) must use bands that correspond
 exactly to the resampling method described here — a CI computed one
 way must never be plotted as if it came from another.
 
+## 3a. Fairness gap significance: permutation test, not a bootstrap
+zero-crossing test
+
+`brset_dp_pipeline/statistics/bootstrap.permutation_gap_p_value()` is
+the significance test for the max−min fairness-gap statistic (Sec 2
+above computes its point estimate and CI). This is **not** the same
+as asking whether the gap's bootstrap distribution straddles zero
+(`bootstrap_p_value()`, Sec 5 below) — a max−min gap across ≥2 groups
+is non-negative by construction, so its bootstrap (sampling)
+distribution essentially never crosses zero regardless of whether the
+true population-level gap is large or approximately zero; testing
+"does this distribution straddle zero" is therefore structurally
+guaranteed to report significance either way, and produces the same
+degenerate p-value for every gap magnitude (found during manuscript
+review: every row of an early `gap_summary*.csv` reported the
+identical p-value; see `docs/audit/remediation_plan.md` Phase 8 for
+the full account). `permutation_gap_p_value()` instead builds the
+correct null — "would randomly reassigning these same group labels
+across these same patients produce a gap this large by chance?" — by
+permuting group labels at the **patient** level (never row-level,
+since one patient's repeated OOF rows always carry one label) and
+recomputing the max−min gap on each permutation. `bootstrap_p_value()`
+remains correct and in use for any genuinely signed statistic (one
+that can legitimately land on either side of zero); the bug was
+applying it to a statistic it was never valid for, not a defect in
+that function itself.
+
 ## 4. Multiple-comparison correction (Problem H.9-10)
 
 `brset_dp_pipeline/statistics/multiplicity.py` implements Holm

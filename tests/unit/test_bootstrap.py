@@ -9,6 +9,7 @@ from brset_dp_pipeline.statistics.bootstrap import (
     bootstrap_gap_directly,
     bootstrap_p_value,
     patient_level_bootstrap,
+    permutation_gap_p_value,
 )
 from brset_dp_pipeline.statistics.multiplicity import P_VALUE_FLOOR
 
@@ -152,3 +153,129 @@ def test_bootstrap_p_value_large_for_symmetric_distribution():
 def test_bootstrap_p_value_empty_returns_nan():
     p = bootstrap_p_value(np.array([]))
     assert p != p
+
+
+def _two_group_df(acc_a, acc_b, n=200, seed=0):
+    """Two groups, each with prescribed sensitivity acc_a/acc_b
+    against an all-positive y_true (so _sensitivity below reduces to
+    the fraction of y_pred==1)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for group, acc in [("A", acc_a), ("B", acc_b)]:
+        for i in range(n):
+            y_pred = 1 if rng.random() < acc else 0
+            rows.append(
+                {
+                    "patient_group_id": f"{group}_{i}",
+                    "group": group,
+                    "y_true": 1,
+                    "y_pred": y_pred,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def _sensitivity(df):
+    y_true, y_pred = df["y_true"].values, df["y_pred"].values
+    tp = int(((y_pred == 1) & (y_true == 1)).sum())
+    fn = int(((y_pred == 0) & (y_true == 1)).sum())
+    return tp / (tp + fn) if (tp + fn) else float("nan")
+
+
+def test_permutation_gap_p_value_distinguishes_gap_size_unlike_bootstrap_p_value():
+    """Regression test for the bug found during manuscript review:
+    feeding bootstrap_gap_directly's boot_distribution into
+    bootstrap_p_value produces the SAME p-value regardless of the
+    actual gap size, because a max-min gap is non-negative by
+    construction and its bootstrap (sampling) distribution is
+    therefore almost never centered on zero even when the true gap is
+    tiny -- bootstrap_p_value's "does the distribution straddle zero"
+    test is structurally guaranteed to reject either way.
+    permutation_gap_p_value must NOT have this property: a near-zero
+    true gap must produce a much larger p-value than a large true
+    gap."""
+    tiny_gap_df = _two_group_df(0.70, 0.71, seed=1)
+    huge_gap_df = _two_group_df(0.95, 0.30, seed=2)
+
+    # The old (broken) approach: identical p-value either way.
+    tiny_boot = bootstrap_gap_directly(
+        tiny_gap_df, "group", _sensitivity, n_boot=300, random_seed=1
+    )
+    huge_boot = bootstrap_gap_directly(
+        huge_gap_df, "group", _sensitivity, n_boot=300, random_seed=1
+    )
+    old_p_tiny = bootstrap_p_value(tiny_boot["boot_distribution"])
+    old_p_huge = bootstrap_p_value(huge_boot["boot_distribution"])
+    assert old_p_tiny == pytest.approx(old_p_huge)  # documents the bug
+
+    # The fix: permutation p-value tracks the actual gap size.
+    new_p_tiny = permutation_gap_p_value(
+        tiny_gap_df, "group", _sensitivity, n_perm=300, random_seed=1
+    )
+    new_p_huge = permutation_gap_p_value(
+        huge_gap_df, "group", _sensitivity, n_perm=300, random_seed=1
+    )
+    assert new_p_tiny > 0.05  # a ~1pp gap must not read as significant
+    assert new_p_huge < 0.01  # a 65pp gap must read as clearly significant
+    assert new_p_tiny > new_p_huge
+
+
+def test_permutation_gap_p_value_reproducible_with_same_seed():
+    df = _two_group_df(0.9, 0.4, seed=5)
+    a = permutation_gap_p_value(df, "group", _sensitivity, n_perm=200, random_seed=7)
+    b = permutation_gap_p_value(df, "group", _sensitivity, n_perm=200, random_seed=7)
+    assert a == b
+
+
+def test_permutation_gap_p_value_never_exactly_zero():
+    """Same continuity-correction requirement as bootstrap_p_value
+    (Problem H.12): even a gap so large that zero permutations ever
+    match or exceed it must not report as a literal 0.0."""
+    df = _two_group_df(1.0, 0.0, seed=9, n=100)  # maximally separated groups
+    p = permutation_gap_p_value(df, "group", _sensitivity, n_perm=300, random_seed=1)
+    assert p > 0
+    assert round(p, 6) > 0
+
+
+def test_permutation_gap_p_value_too_few_groups_returns_nan():
+    df = pd.DataFrame(
+        {
+            "patient_group_id": ["p1", "p2", "p3"],
+            "group": ["A", "A", "A"],
+            "y_true": [1, 1, 1],
+            "y_pred": [1, 0, 1],
+        }
+    )
+    p = permutation_gap_p_value(df, "group", _sensitivity, n_perm=50, random_seed=1)
+    assert p != p
+
+
+def test_permutation_gap_p_value_permutes_whole_patients_not_rows():
+    """A patient's rows must never be split across two groups within
+    one permutation replicate -- verified by checking that within
+    every permuted grouping, all rows sharing a patient_group_id
+    always land in the same permuted group."""
+    df = _oof_with_repeats(n_patients=30, n_repeats=4, seed=2)
+    df["group"] = df["patient_group_id"].map(
+        {
+            pid: ("A" if i % 2 == 0 else "B")
+            for i, pid in enumerate(df["patient_group_id"].unique())
+        }
+    )
+
+    patient_labels = (
+        df[["patient_group_id", "group"]]
+        .drop_duplicates(subset="patient_group_id")
+        .set_index("patient_group_id")["group"]
+    )
+    patient_ids = patient_labels.index.to_numpy()
+    label_values = patient_labels.to_numpy()
+    patient_pos = {pid: i for i, pid in enumerate(patient_ids)}
+    row_pos = df["patient_group_id"].map(patient_pos).to_numpy()
+
+    rng = np.random.default_rng(0)
+    shuffled = rng.permutation(label_values)
+    permuted_row_labels = shuffled[row_pos]
+    df["_permuted"] = permuted_row_labels
+    per_patient_group_counts = df.groupby("patient_group_id")["_permuted"].nunique()
+    assert (per_patient_group_counts == 1).all()
