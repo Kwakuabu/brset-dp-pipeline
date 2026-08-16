@@ -132,7 +132,8 @@ def test_full_manuscript_build_runs_against_real_outputs_dir_without_error():
     for expected in (
         "Track1 Summary",
         "Track2 Summary",
-        "Fairness Summary",
+        "Fairness Fixed Threshold Summary",
+        "Fairness Youden Calibrated Summary",
         "Dataset Characteristics",
     ):
         assert (

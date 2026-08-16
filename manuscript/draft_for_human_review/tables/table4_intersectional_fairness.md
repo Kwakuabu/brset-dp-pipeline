@@ -1,0 +1,4 @@
+| Architecture        | Scheme                           | Non-private gap [95% CI]   | DP gap, mean (range)   | Best-performing subgroup (non-priv.)   | Worst-performing subgroup (non-priv.)   |   Stable groups / 12 |
+|:--------------------|:---------------------------------|:---------------------------|:-----------------------|:---------------------------------------|:----------------------------------------|---------------------:|
+| Logistic Regression | Sex x Age x Diabetes (12 groups) | 0.512 [0.415, 1.000]       | 0.522 (0.500-0.540)    | Male_<50_Diabetic                      | Male_60+_NonDiabetic                    |                   12 |
+| MLP                 | Sex x Age x Diabetes (12 groups) | 0.420 [0.323, 0.989]       | 0.490 (0.474-0.500)    | Male_<50_Diabetic                      | Male_60+_NonDiabetic                    |                   12 |

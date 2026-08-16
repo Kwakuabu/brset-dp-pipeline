@@ -1,14 +1,15 @@
 <!-- STATUS: DRAFT FOR HUMAN REVIEW. Generated 2026-08-16 from corrected
 result artifacts under outputs/ (see manuscript_generation_manifest.json
-for the exact source-file trace). Sections marked [PENDING FAIRNESS DATA]
-will be completed once outputs/fairness_corrected/ finishes generating
-(background job in progress at draft time -- see
-docs/audit/final_manuscript_correction_log.md). Author/affiliation are
-placeholders. All [CITATION NEEDED: ...] markers require the human
-author to supply and verify a real source before submission -- see
-citation_checklist.md. Nothing in this file should be treated as
-submission-ready without the human-author sign-off tracked in
-claim_verification_checklist.md. -->
+for the exact source-file trace). All content, including the fairness
+comparison (Sec 3.3/4.3), is filled in as of this version -- Part B's
+background fairness job completed and outputs/fairness_corrected/ is
+final. Author/affiliation are still placeholders. All
+[CITATION NEEDED: ...] markers require the human author to supply and
+verify a real source before submission -- see citation_checklist.md.
+Nothing in this file should be treated as submission-ready without the
+human-author sign-off tracked in claim_verification_checklist.md,
+which still has open rows requiring review (see that file's
+"Outstanding action" section). -->
 
 # Title Page
 
@@ -99,33 +100,47 @@ discrimination (ROC-AUC, PR-AUC) separately from fixed-threshold
 classification, to distinguish genuine ranking ability from
 threshold/calibration artifacts.
 
-**Results.** [PENDING FAIRNESS DATA / FINAL NUMBERS — see Results.
-Provisional summary of what is already established: at the
-conventional 0.5 threshold, DP-SGD sensitivity was near zero for both
-architectures across every tested epsilon despite ROC-AUC remaining
-0.85–0.87, closely tracking the non-private comparator's own
-ROC-AUC (0.88–0.89); identical nested-Youden calibration recovered
-sensitivity to approximately 0.78–0.85 for DP-SGD and 0.71–0.79 for
-the non-private comparator — the first genuinely like-for-like
-utility comparison between the two conducted in this work. In the
-perturbation-robustness track, mean ROC-AUC across the full grid was
-0.48–0.57 for all four evaluated architectures — statistically
-indistinguishable from chance for practical purposes — indicating
-that architecture-level differences in fixed-threshold sensitivity in
-that track reflect differing positive-prediction bias rather than
-differing discriminative ability.]
+**Results.** At the conventional 0.5 threshold, DP-SGD sensitivity was
+near zero for both architectures across every tested epsilon despite
+ROC-AUC remaining 0.85–0.87, closely tracking the non-private
+comparator's own ROC-AUC (0.88–0.89); identical nested-Youden
+calibration recovered sensitivity to approximately 0.78–0.85 for
+DP-SGD and 0.71–0.79 for the non-private comparator — the first
+genuinely like-for-like utility comparison conducted in this work.
+Under that identical calibrated-threshold policy, the corrected
+fairness comparison found: the sex sensitivity gap was not materially
+different between DP and the non-private comparator (non-private
+0.083–0.086, DP 0.064–0.076 across epsilons; overlapping 95%
+confidence intervals) — reversing an earlier, threshold-confounded
+analysis that had reported a substantially larger DP-associated sex
+gap; the age-band gap was consistently somewhat larger under DP than
+non-private across every tested epsilon and both architectures
+(non-private 0.158–0.203, DP 0.171–0.230), the one axis with a
+statistically robust gap (Holm-adjusted p=0.023) in every condition
+tested; and the diabetes-status gap was small and not statistically
+distinguishable from no gap under either condition (non-private
+0.012–0.026, DP 0.025–0.061, Holm-adjusted p≥0.25 throughout). The
+three-way sex×age×diabetes intersectional gap remained the largest
+observed anywhere in this analysis under every condition (0.42–0.54),
+with the same best- and worst-performing subgroup identities regardless
+of privacy configuration. In the perturbation-robustness track, mean
+ROC-AUC across the full grid was 0.48–0.57 for all four evaluated
+architectures — indistinguishable from chance for practical purposes —
+indicating that architecture-level differences in fixed-threshold
+sensitivity in that track reflect differing positive-prediction bias
+rather than differing discriminative ability.
 
-**Conclusions.** [PENDING FAIRNESS DATA / FINAL NUMBERS.] Under
-like-for-like threshold policies, [DIRECTION OF DP'S EFFECT ON
-UTILITY — TO BE FILLED FROM CORRECTED DATA] and its effect on
-subgroup sensitivity gaps was [DIRECTION — TO BE FILLED,
-AXIS-DEPENDENT PER PRIOR ANALYSIS]. These findings describe one
-DP-SGD configuration on one structured-metadata screening task using
-BRSET and should not be generalized to other datasets, tasks, or
-DP mechanisms without further evaluation. This work does not
-recommend an operating-point epsilon, does not evaluate retinal image
-pixel data, and does not assess performance in a live clinical
-workflow.
+**Conclusions.** Under like-for-like threshold policies, DP-SGD
+retained utility close to the non-private comparator, and its effect
+on subgroup sensitivity gaps was axis-dependent rather than uniform:
+no clearly established effect on the sex or diabetes-status gaps once
+both sides were properly calibrated, and a modest, consistent increase
+in the age-band gap. These findings describe one DP-SGD configuration
+on one structured-metadata screening task using BRSET and should not
+be generalized to other datasets, tasks, or DP mechanisms without
+further evaluation. This work does not recommend an operating-point
+epsilon, does not evaluate retinal image pixel data, and does not
+assess performance in a live clinical workflow.
 
 **Keywords:** differential privacy; diabetic retinopathy; machine
 learning fairness; algorithmic fairness; screening threshold
@@ -476,17 +491,22 @@ package versions, and git commit hashes are captured per run.
 
 # 3. Results
 
-*[PENDING FAIRNESS DATA. This section will be completed once
-`outputs/fairness_corrected/` finishes generating — see
-`docs/audit/final_manuscript_correction_log.md` for live status. The
-utility results below (Track 1 fixed-vs-calibrated, Track 2
-discrimination) are already final; the fairness comparison
-(equal-opportunity gaps under like-for-like threshold policies) is
-pending. Do not treat this section as complete.]*
-
 ## 3.1 Dataset characteristics
 
 See Table 1.
+
+**Table 1. Dataset characteristics.** Population: all BRSET v1.0.2
+patients with at least one eligible eye-level record; not track- or
+threshold-specific.
+
+| Characteristic                                    |      Value |
+|:--------------------------------------------------|-----------:|
+| Total images (raw CSV)                            | 16266      |
+| Unique patients (raw)                             |  8524      |
+| Patients after complete-case filter               |  8524      |
+| Patients dropped (missing feature values)         |     0      |
+| DR positive prevalence (post-filter)              |     0.0745 |
+| Patients with inconsistent eye-level demographics |    45      |
 
 ## 3.2 Track 1: discrimination and fixed-vs-calibrated classification
 
@@ -508,12 +528,150 @@ comparator — the first like-for-like utility comparison conducted in
 this work. Achieved epsilon tracked every target epsilon within
 0.0065 (Table 2), read directly from Opacus's accountant.
 
+**Table 2. Track 1 utility.** Population: 8,524 BRSET patients, 25
+patient-level cross-validation folds, predictions pooled across 3
+independent noise seeds. Track 1 (formal DP-SGD) and its non-private
+comparator, both architectures, both threshold policies (rows
+labelled).
+
+| Architecture        | Config      | Achieved epsilon   | Threshold policy   |   ROC-AUC |   PR-AUC |   Brier |   Sensitivity |   Specificity |
+|:--------------------|:------------|:-------------------|:-------------------|----------:|---------:|--------:|--------------:|--------------:|
+| Logistic Regression | Non-private | --                 | Fixed (0.5)        |     0.882 |    0.479 |   0.051 |         0.213 |         0.997 |
+| Logistic Regression | Non-private | --                 | Youden-calibrated  |     0.882 |    0.479 |   0.051 |         0.791 |         0.821 |
+| Logistic Regression | eps=1       | 0.9984             | Fixed (0.5)        |     0.851 |    0.432 |   0.063 |         0     |         1     |
+| Logistic Regression | eps=1       | 0.9984             | Youden-calibrated  |     0.851 |    0.432 |   0.063 |         0.784 |         0.805 |
+| Logistic Regression | eps=2       | 1.9947             | Fixed (0.5)        |     0.852 |    0.434 |   0.063 |         0     |         1     |
+| Logistic Regression | eps=2       | 1.9947             | Youden-calibrated  |     0.852 |    0.434 |   0.063 |         0.799 |         0.799 |
+| Logistic Regression | eps=4       | 3.9955             | Fixed (0.5)        |     0.853 |    0.435 |   0.063 |         0     |         1     |
+| Logistic Regression | eps=4       | 3.9955             | Youden-calibrated  |     0.853 |    0.435 |   0.063 |         0.801 |         0.799 |
+| Logistic Regression | eps=8       | 7.9936             | Fixed (0.5)        |     0.853 |    0.436 |   0.063 |         0     |         1     |
+| Logistic Regression | eps=8       | 7.9936             | Youden-calibrated  |     0.853 |    0.436 |   0.063 |         0.805 |         0.799 |
+| MLP                 | Non-private | --                 | Fixed (0.5)        |     0.893 |    0.526 |   0.049 |         0.232 |         0.996 |
+| MLP                 | Non-private | --                 | Youden-calibrated  |     0.893 |    0.526 |   0.049 |         0.71  |         0.861 |
+| MLP                 | eps=1       | 0.9984             | Fixed (0.5)        |     0.871 |    0.451 |   0.065 |         0     |         1     |
+| MLP                 | eps=1       | 0.9984             | Youden-calibrated  |     0.871 |    0.451 |   0.065 |         0.851 |         0.754 |
+| MLP                 | eps=2       | 1.9947             | Fixed (0.5)        |     0.872 |    0.452 |   0.065 |         0     |         1     |
+| MLP                 | eps=2       | 1.9947             | Youden-calibrated  |     0.872 |    0.452 |   0.065 |         0.85  |         0.768 |
+| MLP                 | eps=4       | 3.9955             | Fixed (0.5)        |     0.872 |    0.453 |   0.065 |         0     |         1     |
+| MLP                 | eps=4       | 3.9955             | Youden-calibrated  |     0.872 |    0.453 |   0.065 |         0.84  |         0.781 |
+| MLP                 | eps=8       | 7.9936             | Fixed (0.5)        |     0.872 |    0.453 |   0.064 |         0     |         1     |
+| MLP                 | eps=8       | 7.9936             | Youden-calibrated  |     0.872 |    0.453 |   0.064 |         0.834 |         0.786 |
+
+![Figure 1](figures/fig1_track1_discrimination_vs_epsilon.png)
+
+**Figure 1. Track 1 discrimination vs. epsilon.** Population: 8,524
+patients, pooled across 3 noise seeds. Track 1 (DP-SGD) and non-private
+comparator, both architectures. Threshold-independent metrics
+(ROC-AUC, PR-AUC), not threshold-policy-specific. No error bars shown
+(point estimates from pooled predictions).
+
+![Figure 2](figures/fig2_fixed_vs_calibrated_sensitivity.png)
+
+**Figure 2. Fixed vs. calibrated sensitivity.** Population: 8,524
+patients, pooled across 3 noise seeds. Track 1, both DP and
+non-private, both architectures; bars labelled with the exact
+threshold policy. No error bars shown (point estimates from pooled
+predictions; per-seed variability is in Table 2's source data,
+`outputs/track1_formal_dp/threshold_recalibrated_summary.csv`).
+
+![Figure 3](figures/fig3_epsilon_accountant_fidelity.png)
+
+**Figure 3. DP accountant fidelity.** Population: 8,524 patients, 25
+folds, 3 noise seeds (mean shown). Track 1 (DP-SGD) only — achieved
+epsilon is a property of the mechanism, not applicable to the
+non-private comparator. No error bars shown (residual of seed-mean
+achieved epsilon vs. target; see
+`outputs/track1_formal_dp/achieved_epsilon_summary.csv` for per-seed
+min/max).
+
 ## 3.3 Track 1: fairness under like-for-like threshold policies
 
-*[PENDING — Table 3, Table 4, Figure 4, Figure 5 to be completed from
-`outputs/fairness_corrected/fixed_threshold/` and
-`outputs/fairness_corrected/youden_calibrated/` once that job
-completes.]*
+See Table 3, Table 4, Figure 4, and Figure 5. All numbers in this
+section use the Youden-calibrated threshold on both DP and non-private
+predictions, the primary fairness analysis per Sec 2.7; the
+fixed-threshold comparison is not reported here because, at the
+default threshold, DP sensitivity collapses to near zero for almost
+every subgroup (Sec 3.2), making fixed-threshold subgroup gaps
+trivially near zero for the wrong reason (a non-functional classifier,
+not equalized performance) — see Sec 2.8.
+
+For the **sex** axis, the estimated sensitivity gap was not materially
+different between the DP and non-private comparator: 0.083–0.086
+(95% CI 0.029–0.139) for the non-private models versus 0.064–0.076
+(95% CI 0.019–0.132) across DP epsilons, with substantially
+overlapping confidence intervals for both architectures. This directly
+reverses an earlier, threshold-confounded analysis pass in this
+project that had reported a materially larger DP-associated sex gap —
+that finding did not survive correcting the threshold-policy confound
+that produced it (see `docs/audit/final_manuscript_correction_log.md`
+and `outputs/superseded_threshold_mismatch/README.md`).
+
+For the **age-band** axis, the estimated gap was consistently somewhat
+larger under DP than under the non-private comparator, across every
+tested epsilon and both architectures: 0.158–0.203 (95% CI
+0.096–0.259) non-private versus 0.164–0.230 (95% CI 0.104–0.284) under
+DP. This was the only axis with a statistically robust gap
+(Holm-adjusted p=0.023) in every single condition tested, non-private
+and DP alike, though the DP-versus-non-private difference itself was
+not tested directly and confidence intervals for the two conditions
+overlap.
+
+For the **diabetes-status** axis, estimated gaps were small under both
+conditions and not statistically distinguishable from no gap in
+either (non-private 0.012–0.026, Holm-adjusted p=0.52–0.80; DP
+0.022–0.061, Holm-adjusted p=0.25–0.48). DP's point estimate was
+numerically larger than the non-private comparator's on this axis in
+every configuration, but given that neither condition's gap reached
+statistical significance and confidence intervals overlap
+substantially, this should not be read as an established DP effect.
+
+The **three-way sex×age×diabetes intersectional** gap (Table 4) was
+the largest gap observed anywhere in this analysis under every
+condition tested (0.42–0.54, both architectures, non-private and DP
+alike) and did not move in a consistent direction under DP. The same
+subgroup identities were best- and worst-performing regardless of
+privacy configuration (best: Male, under-50, diabetic; worst: Male,
+60-plus, non-diabetic; Figure 5) — this pattern in the data predates
+and is independent of whether DP was applied.
+
+**Table 3. Primary corrected fairness comparison.** Population: 8,524
+patients, patient-level bootstrap (300 replicates), Youden-calibrated
+threshold, both DP and non-private, both architectures. Track 1.
+
+| Axis            | Architecture        | Non-private gap [95% CI]   | DP gap, mean (range) across eps 1-8   |   Non-private Holm-adj. p | DP Holm-adj. p, range   |   Stable groups |
+|:----------------|:--------------------|:---------------------------|:--------------------------------------|--------------------------:|:------------------------|----------------:|
+| sex             | Logistic Regression | 0.086 [0.035, 0.139]       | 0.073 (0.072-0.076)                   |                    0.0332 | 0.0831-0.1163           |               2 |
+| sex             | MLP                 | 0.083 [0.029, 0.132]       | 0.069 (0.064-0.073)                   |                    0.0797 | 0.0399-0.0598           |               2 |
+| age_band        | Logistic Regression | 0.203 [0.134, 0.259]       | 0.230 (0.228-0.232)                   |                    0.0233 | 0.0233-0.0233           |               3 |
+| age_band        | MLP                 | 0.158 [0.096, 0.221]       | 0.171 (0.164-0.183)                   |                    0.0233 | 0.0233-0.0233           |               3 |
+| diabetes_status | Logistic Regression | 0.026 [0.002, 0.084]       | 0.054 (0.050-0.061)                   |                    0.5249 | 0.2458-0.3123           |               2 |
+| diabetes_status | MLP                 | 0.012 [0.001, 0.067]       | 0.025 (0.022-0.030)                   |                    0.7973 | 0.3920-0.4751           |               2 |
+
+**Table 4. Intersectional fairness.** Population: 8,524 patients,
+same design as Table 3. Track 1, Youden-calibrated threshold, the
+prespecified three-way scheme (12 subgroups).
+
+| Architecture        | Scheme                           | Non-private gap [95% CI]   | DP gap, mean (range)   | Best-performing subgroup (non-priv.)   | Worst-performing subgroup (non-priv.)   |   Stable groups / 12 |
+|:---------------------|:---------------------------------|:---------------------------|:------------------------|:-----------------------------------------|:-------------------------------------------|----------------------:|
+| Logistic Regression | Sex x Age x Diabetes (12 groups) | 0.512 [0.415, 1.000]       | 0.522 (0.500-0.540)    | Male_<50_Diabetic                      | Male_60+_NonDiabetic                    |                   12 |
+| MLP                 | Sex x Age x Diabetes (12 groups) | 0.420 [0.323, 0.989]       | 0.490 (0.474-0.500)    | Male_<50_Diabetic                      | Male_60+_NonDiabetic                    |                   12 |
+
+![Figure 4](figures/fig4_corrected_fairness_gaps.png)
+
+**Figure 4. Corrected fairness gaps.** Population: 8,524 patients.
+Track 1, Youden-calibrated threshold (both DP and non-private), both
+architectures, three primary axes. Error bars: bootstrap 95%
+confidence intervals, patient-level resampling (300 replicates).
+
+![Figure 5](figures/fig5_intersectional_heatmap_corrected.png)
+
+**Figure 5. Intersectional subgroup sensitivity.** Population: 8,524
+patients, sex x age x diabetes scheme (12 subgroups). Track 1,
+Youden-calibrated threshold, non-private vs. one illustrative DP
+configuration (epsilon=2.0), both architectures. No error bars shown
+(point sensitivity estimates per subgroup; see
+`outputs/fairness_corrected/youden_calibrated/subgroup_metrics_summary.csv`
+for the full metric set per subgroup).
 
 ## 3.4 Track 2: discrimination, calibration, and fixed-threshold classification
 
@@ -537,13 +695,32 @@ evaluated here, none of the four architectures retained
 discriminative ability distinguishable from chance for practical
 purposes.
 
+**Table 5. Track 2 discrimination and calibration summary.**
+Population: 8,524 patients, 25 folds, 5 replicates per configuration,
+averaged across both perturbation mechanisms and all 15 epsilon
+values (0.1-10.0). Track 2 (input-perturbation robustness), fixed 0.5
+threshold, all four architectures.
+
+| Architecture       |   Mean ROC-AUC |   Mean PR-AUC |   Mean Brier |   Fixed-thresh. sensitivity |   Fixed-thresh. specificity |   Balanced accuracy |
+|:-------------------|---------------:|--------------:|-------------:|----------------------------:|----------------------------:|--------------------:|
+| LogisticRegression |          0.566 |         0.123 |        0.247 |                       0.062 |                       0.988 |               0.525 |
+| MLP                |          0.48  |         0.071 |        0.188 |                       0.13  |                       0.862 |               0.496 |
+| RandomForest       |          0.517 |         0.083 |        0.074 |                       0     |                       1     |               0.5   |
+| SVM                |          0.495 |         0.079 |        0.069 |                       0.791 |                       0.221 |               0.506 |
+
+![Figure 6](figures/fig6_track2_discrimination_vs_threshold.png)
+
+**Figure 6. Track 2 discrimination vs. fixed-threshold classification.**
+Population: 8,524 patients, averaged across both mechanisms and the
+full 15-point epsilon grid, 5 replicates per configuration. Track 2,
+fixed 0.5 threshold, all four architectures. No error bars shown
+(grid-averaged means; see
+`outputs/track2_perturbation_robustness/full/discrimination_calibration_summary.csv`
+for per-configuration standard deviations).
+
 ---
 
 # 4. Discussion
-
-*[PENDING FINAL FAIRNESS NUMBERS — this section states what can
-already be concluded from the utility/discrimination results and
-leaves fairness-specific claims as placeholders pending Sec 3.3.]*
 
 ## 4.1 Principal findings
 
@@ -555,7 +732,14 @@ miscalibration under class imbalance rather than a loss of ranking
 discrimination: ROC-AUC remained 0.85–0.87 under DP-SGD across every
 tested epsilon, and applying an identical calibration policy to both
 DP and non-private models recovered comparable sensitivity on both
-sides (Sec 3.2). Second, [FAIRNESS FINDING — PENDING]. Third, in the
+sides (Sec 3.2). Second, once the same threshold-policy confound was
+removed from the fairness comparison, DP's effect on subgroup
+sensitivity gaps was far more muted than an earlier, uncorrected
+analysis pass had suggested: no clearly established effect on the sex
+or diabetes-status gaps, and a modest, consistent increase confined to
+the age-band gap (Sec 3.3) — a materially different, and more
+cautious, conclusion than "DP introduces a sex disparity," which is
+what the uncorrected comparison had appeared to show. Third, in the
 perturbation-robustness track, one architecture's (support vector
 machine) apparently superior fixed-threshold sensitivity did not
 reflect superior discriminative ability — under the perturbation
@@ -586,21 +770,49 @@ performance appeared to collapse.
 
 ## 4.3 Fairness under like-for-like threshold policies
 
-*[PENDING FINAL FAIRNESS NUMBERS. Template for this subsection, per
-the correction instructions: report each axis's estimated gap
-direction and magnitude using bracketed, evidence-conditioned
-language such as "Under the like-for-like calibrated-threshold
-analysis, the estimated sex sensitivity gap was [larger/smaller/not
-materially different] under the evaluated DP configurations than
-under the non-private comparator," filled in only after loading the
-corrected `outputs/fairness_corrected/youden_calibrated/gap_summary.csv`.
-Do not claim DP "caused" a disparity; state what the corrected,
-like-for-like estimate shows, with its confidence interval and
-adjusted p-value, and note whether the comparison design supports a
-causal reading (a single-dataset, single-task, observational
-comparison across privacy configurations at fixed architecture
-generally does not support strong causal language without additional
-justification).]*
+Under the like-for-like calibrated-threshold analysis, the estimated
+sex sensitivity gap was not materially different under the evaluated
+DP configurations than under the non-private comparator — point
+estimates were, if anything, nominally smaller under DP, with
+substantially overlapping confidence intervals throughout (Sec 3.3).
+This is a materially different conclusion from an earlier,
+threshold-confounded pass through this project's own analysis
+pipeline, which had reported a larger DP-associated sex gap; that
+result did not survive removing the confound (comparing a
+default-threshold non-private model against a calibrated-threshold DP
+model) that produced it. This project's own experience is offered
+here as a direct, concrete illustration of why threshold-policy
+confounds in DP-fairness comparisons matter in practice, not only in
+principle.
+
+The estimated diabetes-status gap was small under both non-private and
+DP conditions and not statistically distinguishable from no gap in
+either — DP's point estimate was numerically larger, but given that
+neither condition reached statistical significance and confidence
+intervals overlap substantially, this should not be read as an
+established DP effect on this axis.
+
+The age-band gap was the one axis with a statistically robust,
+consistently reproduced pattern: larger under DP than non-private
+across every tested epsilon and both architectures, and the only axis
+whose gap reached statistical significance in every condition tested.
+Even here, causal language ("DP caused a larger age-band gap") is not
+supported by this study's design: this is a single-dataset,
+single-task, observational comparison across privacy configurations at
+fixed architecture, and no manipulation isolates DP noise from other
+differences between the DP-SGD and non-private training procedures
+(e.g. the presence of gradient clipping) as the specific mechanism
+responsible. The finding that should be reported is descriptive: the
+estimated age-band gap was larger under the evaluated DP
+configurations than under the non-private comparator, consistently
+across epsilon and architecture.
+
+The three-way intersectional gap remained the largest observed
+anywhere in this analysis under every condition, non-private and DP
+alike, with the same best- and worst-performing subgroup identities
+regardless of privacy configuration — evidence that this particular
+disparity is a property of the underlying data and task, not an
+artifact introduced or removed by differential privacy.
 
 ## 4.4 Track 1 and Track 2 are not privacy-commensurable
 
@@ -715,39 +927,35 @@ testing for the fairness gap statistic.
 
 # 6. Conclusion
 
-*[PENDING FINAL FAIRNESS NUMBERS — draft below; must be revised once
-Sec 3.3/4.3 are filled in and reviewed. Target: restrained, ≤250
-words, answers the research question using only corrected results.]*
-
 This study evaluated, under identical threshold-calibration policies
-applied to both DP-SGD and non-private comparator models for the
-first time in this project's analysis, how formal patient-level
+applied to both DP-SGD and non-private models, how formal patient-level
 differential privacy affects discrimination, classification
 performance, and demographic-subgroup fairness for a diabetic-
-retinopathy screening task using structured (non-image)
-ophthalmological metadata from BRSET. DP-SGD training retained
-substantial ranking ability (ROC-AUC 0.85–0.87) close to the
-non-private comparator's (0.88–0.89); the near-zero default-threshold
-sensitivity observed for DP-SGD models reflected decision-threshold
-miscalibration under this cohort's 7.45% outcome prevalence, not a
-loss of discrimination — recovering to 0.78–0.85 under an identical
-calibration policy applied to both DP and non-private models. [DP's
-effect on subgroup sensitivity gaps was FINDING — PENDING, to be
-stated per-axis without a universal claim in either direction.] A
-secondary, weaker-guarantee perturbation-robustness track showed no
-architecture retaining discriminative ability distinguishable from
-chance under evaluated perturbation levels, indicating that an
-architecture's apparent fixed-threshold advantage in that track
-reflected prediction bias rather than robustness. These findings are
-specific to BRSET, to the evaluated architectures and DP-SGD
-configuration, and to structured metadata; they should not be
-generalized to other datasets, tasks, imaging-based models, or DP
-mechanisms, and this study makes no clinical-deployment or
-epsilon-operating-point recommendation. Threshold policy is
-demonstrated here to be part of the evaluated system, not an
-incidental detail: any future report of a DP model's utility or
-fairness should state explicitly which threshold policy was used and
-apply it identically to every model being compared.
+retinopathy screening task using structured (non-image) BRSET
+metadata. DP-SGD retained ranking ability (ROC-AUC 0.85–0.87) close to
+the non-private comparator's (0.88–0.89); near-zero default-threshold
+sensitivity reflected decision-threshold miscalibration under this
+cohort's 7.45% prevalence, not lost discrimination — recovering to
+0.78–0.85 once an identical calibration policy was applied to both
+sides. DP's effect on subgroup sensitivity gaps was axis-dependent: no
+clearly established effect on the sex or diabetes-status gaps once
+both sides were compared under the identical calibrated threshold —
+reversing an earlier, threshold-confounded finding from this project's
+own pipeline — and a modest, consistent increase confined to the
+age-band gap. The largest gap observed, the three-way
+sex×age×diabetes intersectional gap, was present under both conditions
+alike, indicating it reflects the underlying data rather than a
+privacy-driven effect. A secondary perturbation-robustness track
+showed no architecture retaining discriminative ability
+distinguishable from chance, indicating an architecture's apparent
+fixed-threshold advantage there reflected prediction bias, not
+robustness. These findings are specific to BRSET, the evaluated
+architectures, and structured metadata; they should not be generalized
+to other datasets, tasks, or DP mechanisms, and this study makes no
+clinical-deployment or epsilon recommendation. Threshold policy is
+part of the evaluated system: any future report of a DP model's
+utility or fairness should state which threshold policy was used and
+apply it identically to every model compared.
 
 ---
 

@@ -1,5 +1,16 @@
 # Patient-Level Privacy–Utility–Fairness Trade-offs in Structured Ophthalmological Metadata: A Differentially Private Learning Evaluation Using BRSET
 
+**SUPERSEDED FOR SUBMISSION PURPOSES (2026-08-16).** This
+auto-generated, full-detail document (`manuscript/v2/manuscript_v2.md`)
+is retained as a complete results reference and is kept internally
+consistent (rebuilt from corrected result artifacts, see below), but
+it is not the submission-track manuscript. The concise, journal-length
+draft intended for actual review and citation-completion is
+`manuscript/draft_for_human_review/manuscript_draft.md` — see
+`docs/audit/final_manuscript_correction_log.md` for why a second,
+shorter document was created (this one is far too long, with far too
+many raw tables, for journal review).
+
 *Provisional title.* Per the remediation instructions this document
 was generated under, this title is retained only because the
 implementation actually establishes patient-level formal
@@ -10,9 +21,14 @@ dpsgd_runner.py`) on a one-row-per-patient analytical table
 of the implementation no longer establishes this, the title must
 change accordingly, not be kept for continuity.
 
-**Status: REAL-DATA RESULTS EXIST FROM A THREE-PART PHASE 8 RUN. THIS
-IS NOW THE FULL PRESPECIFIED PRIMARY ANALYSIS WITH NO REMAINING SCOPE
-LIMITS ON EITHER PRIVACY TRACK.** An authorised Phase 8 run
+**Status: REAL-DATA RESULTS EXIST FROM A MULTI-PART PHASE 8 RUN, WITH
+EXPERIMENTAL GRID COVERAGE COMPLETE ON BOTH PRIVACY TRACKS.** This is
+separate from, and does not extend, the *privacy* guarantee's own
+scope — see `docs/methodology/privacy_threat_model.md` Sec 0 for
+exactly what is and is not covered by Track 1's formal DP guarantee
+(the training mechanism only, not threshold selection, model
+selection, or this document's own publication). An authorised Phase 8
+run
 (2026-08-12 through 2026-08-14, `docs/audit/remediation_plan.md`)
 executed: Track 1's full prespecified grid (both architectures, all
 four epsilons, all three noise seeds, 25 folds) at both the default
