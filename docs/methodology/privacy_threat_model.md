@@ -7,6 +7,41 @@ implemented by `brset_dp_pipeline/privacy/dpsgd_runner.py`
 this repository or a downstream manuscript rests on an implicit or
 undocumented assumption.
 
+## 0. Scope statement (read this first)
+
+**The DP-SGD training mechanism for the probabilistic scoring model
+satisfies patient-level differential privacy under the stated
+neighbouring-dataset definition (Sec 2) and Opacus accountant (Sec 5).
+Data-dependent threshold selection (Sec 8), model/configuration
+selection (Sec 8), and evaluation-result publication (this repository's
+output tables, figures, and manuscript) are outside that formal
+guarantee unless separately accounted for.**
+
+This is the canonical scope statement for this repository. Every other
+document (README, manuscript, limitations sections) that describes
+Track 1's privacy guarantee should either quote this sentence or link
+here rather than restate a shorter, potentially lossy paraphrase.
+Concretely, this means:
+
+- The trained scoring model's *parameters*, as produced by
+  `dpsgd_runner.train_one_fold_dp`, carry the reported
+  `achieved_epsilon` guarantee for the patients in its training fold.
+- The **Youden/sensitivity-target threshold** selected on
+  inner-validation data (Sec 8 below,
+  `brset_dp_pipeline/privacy/dpsgd_nested_threshold.py`) is itself a
+  data-dependent statistic. It is not covered by the model's reported
+  epsilon and must not be described as releasable "under" that
+  epsilon.
+- **Which architecture, epsilon, or seed is presented as the headline
+  result** is a selection made by inspecting evaluation output; that
+  selection process is not itself epsilon-accounted.
+- **The tables and figures in this repository's outputs and manuscript
+  are ordinary (non-private) summary statistics of DP-trained models'
+  predictions.** Publishing them is not itself a differentially
+  private release mechanism — no claim in this repository should be
+  read as suggesting the published evaluation artifacts carry a
+  formal privacy guarantee of their own.
+
 ## 1. What Track 1 is, and is not
 
 Track 1 is DP-SGD training via [Opacus](https://opacus.ai/)
@@ -147,8 +182,9 @@ epsilon, delta, noise multiplier, clipping norm, sampling rate,
 epochs, steps, accountant, seed) are persisted.
 
 If model weights were ever released (e.g. published for external
-inference), two additional privacy considerations would need explicit
-accounting that **this repository does not currently perform**:
+inference), three additional privacy considerations would need
+explicit accounting that **this repository does not currently
+perform**:
 
 1. **Composition across released models.** If multiple models (e.g.
    different architectures, epsilons, or noise seeds) were released
@@ -167,10 +203,24 @@ accounting that **this repository does not currently perform**:
    implemented here — model/config selection in this repository is for
    internal evaluation and reporting only, not for released decision
    mechanisms.
+3. **Data-dependent threshold selection.** The Youden and
+   sensitivity-target thresholds selected by
+   `brset_dp_pipeline/privacy/dpsgd_nested_threshold.py` are computed
+   from an inner-train-only model's scores on inner-validation data —
+   itself private data. If a calibrated threshold were released
+   alongside a model (e.g. as a recommended operating point), its own
+   privacy cost is not accounted for by that model's reported
+   `achieved_epsilon` and would need separate treatment. **A
+   calibrated threshold reported in this repository's outputs must
+   never be described as covered by, or releasable "under," the
+   associated model's epsilon.** This is an extension of item 2
+   (model/config selection), not a separate mechanism, but is called
+   out explicitly because threshold selection is easy to overlook as
+   "just evaluation" rather than a data-dependent disclosure step.
 
-Both are documented as **open limitations**, per the task instruction
-to stop and document rather than silently assume a release plan that
-does not exist.
+All three are documented as **open limitations**, per the task
+instruction to stop and document rather than silently assume a release
+plan that does not exist.
 
 ## 9. Known implementation limitation: `secure_mode`
 
