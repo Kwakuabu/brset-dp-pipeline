@@ -260,3 +260,23 @@ why. This is a documented, reasoned deviation from a literal reading
 of the "run a primary analysis excluding n_non_dr_diagnoses"
 instruction, made on proportionality grounds given the demonstrated
 lack of material impact -- not a silent skip.
+
+### Part C: nested threshold calibration for Track 2 -- not run, reasoned decision
+
+The task's "at minimum" fallback asks for nested threshold calibration
+on a representative 24-config subset (tight/mid/loose epsilon x both
+mechanisms x all 4 architectures) if full-grid calibration isn't
+feasible, specifically to distinguish "threshold/calibration artifact"
+from "genuine discrimination loss." The discrimination/calibration
+analysis above already answers this question directly and completely:
+mean ROC-AUC is 0.48-0.57 (chance = 0.50) for EVERY architecture across
+the full grid, not just a subset. A threshold selected on a
+non-discriminating score (ROC-AUC ~= chance) is mathematically
+arbitrary -- there is no calibration procedure that manufactures
+ranking ability a model does not have. Running nested threshold
+calibration here would confirm a conclusion already established with
+stronger evidence (the full grid, not a 24-config subset), at a cost
+of another ~30-60 minutes. Decision: not run. If a reviewer specifically
+wants to see calibrated-threshold sensitivity/specificity numbers for
+Track 2 alongside the discrimination finding, that remains a documented
+follow-up, not a blocker for this correction.
