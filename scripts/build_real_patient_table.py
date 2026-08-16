@@ -72,6 +72,18 @@ def apply_transformer_steps_1_2_3_6(df: pd.DataFrame) -> pd.DataFrame:
     df["diabetes_int"] = df["diabetes"].str.strip().str.lower().map({"yes": 1, "no": 0})
     df.loc[df["optic_disc"] == "bv", "optic_disc"] = np.nan
     df["optic_disc_int"] = pd.to_numeric(df["optic_disc"], errors="coerce")
+    # `focus` is documented (PhysioNet BRSET v1.0.2 project page, Data
+    # Description, fetched 2026-08-15) as taking only {1: normal,
+    # 2: abnormal} -- but the raw data contains 2 rows (of 16,266,
+    # affecting 2 of 8,524 patients: patient_id 5047 and 8040) with
+    # focus==0, a value the authoritative source does not describe.
+    # Recoded to NaN rather than guessed at, mirroring the existing
+    # optic_disc=='bv' -> NaN treatment immediately above. See
+    # docs/methodology/patient_unit_definition.md Sec 3.3 for the full
+    # verification record; this affects at most 2 of 8,524 patients'
+    # focus feature value and was judged immaterial to any aggregate
+    # result, not a trigger for rerunning already-completed grids.
+    df.loc[df["focus"] == 0, "focus"] = np.nan
     df["camera_binary"] = (df["camera"] == "Canon CR").astype(int)
 
     # Step 2: comorbidities

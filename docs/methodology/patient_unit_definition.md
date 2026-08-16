@@ -103,21 +103,57 @@ pipeline), `image_field`, `artifacts`, `optic_disc_int`.
 
 **Rule: mean across the patient's eligible eyes.**
 
-Justification and an explicit limitation: BRSET encodes these as small
-integer codes (`vessels`/`macula`/`illumination`/`image_field`/
-`artifacts` ∈ {1,2}; `focus` ∈ {0,1,2}) whose semantic direction (e.g.
-does `1` mean "adequate" or "inadequate"?) is **not independently
-verified against an authoritative BRSET data dictionary in this
-repository.** Rather than guess a direction and silently pick
-"any-positive" (which requires knowing which code value is the
-"positive"/concerning one), mean aggregation is used because it
-requires no assumption about direction and is fully reversible to the
-per-eye values. This is flagged here as a documented open item: before
-any real-data result using these features is presented as a clinical
-finding, the raw code semantics should be confirmed against BRSET's
-official documentation, and this rule revisited if a direction-aware
-aggregation (e.g. any-positive) turns out to be more clinically
-appropriate.
+**Semantic direction VERIFIED (2026-08-15), closing a previously open
+item.** BRSET encodes all seven of these fields as small integer
+codes, and the direction is now confirmed against the authoritative
+source -- the PhysioNet BRSET v1.0.2 project page's own "Data
+Description" section (<https://physionet.org/content/
+brazilian-ophthalmological/>, fetched 2026-08-15), which states
+verbatim:
+
+- Anatomical parameters: "optic_disc: Enumerated values: 1 for normal
+  and 2 for abnormal." / "vessels: Enumerated values: 1 for normal and
+  2 for abnormal." / "macula: Enumerated values: 1 for normal and 2
+  for abnormal."
+- Quality parameters: "focus: enumerated values: 1 for normal and 2
+  for abnormal." / "illumination: enumerated values: 1 for normal and
+  2 for abnormal." / "image_field: enumerated values: 1 for normal and
+  2 for abnormal." / "artifacts: enumerated values: 1 for normal and 2
+  for abnormal."
+
+So for every field in this section, **1 = normal/adequate, 2 =
+abnormal/inadequate** per the authoritative source. Checked directly
+against the actual raw data (`data/labels_brset.csv`), six of the
+seven fields (`vessels`, `macula`, `illumination`, `image_field`,
+`artifacts`, `optic_disc`) take exactly the documented values `{1,2}`
+(plus `optic_disc`'s separately-handled `'bv'` -> NaN case, Sec above).
+`focus` does not: it takes `{0,1,2}` in the raw data -- 15,723 rows at
+1, 541 at 2, and **2 rows (of 16,266, 0.012%) at 0**, a value the
+PhysioNet source does not describe. Traced to exactly 2 of 8,524
+patients (`patient_id` 5047 and 8040). Per the instruction not to
+guess an undocumented code's meaning, `focus == 0` is now recoded to
+NaN before patient-level aggregation
+(`scripts/build_real_patient_table.py`), mirroring the existing
+`optic_disc == 'bv'` -> NaN treatment. Given the scale (2 of 8,524
+patients, one of fourteen primary features), this was judged
+immaterial to any aggregate result already computed and does not by
+itself warrant rerunning completed grids; it is a data-quality
+correction applied going forward. The `[0,2]` bound already declared
+in `configs/feature_bounds.yaml` safely encompassed this value even
+before the fix (it was never an out-of-bounds/crash risk), so no
+result was silently corrupted by an unbounded value -- only mildly
+mis-averaged for two patients' `focus` score specifically.
+
+Mean aggregation across a patient's eligible eyes was chosen
+specifically because it requires no assumption about coding direction
+and is fully reversible to the per-eye values; now that the direction
+is verified, this rule is retained rather than switched to a
+direction-aware aggregation (e.g. any-abnormal), since a continuous
+"fraction of eyes graded abnormal" score is a reasonable, information-
+preserving summary and changing the aggregation rule post hoc, now
+that the answer is known, would not be a pre-registered analysis
+choice. The verification confirms these codes are not target-derived
+and were assigned at imaging/grading time.
 
 ### 3.4 `n_non_dr_diagnoses`
 
@@ -185,9 +221,19 @@ is a different axis entirely.
 
 ## 5. Open items carried forward
 
-- BRSET raw-code semantic verification for image-quality fields (Sec
-  3.3) — not yet done; flagged, not silently assumed.
+- ~~BRSET raw-code semantic verification for image-quality fields (Sec
+  3.3)~~ — **CLOSED (2026-08-15).** Verified against the authoritative
+  PhysioNet BRSET v1.0.2 project page. One data-quality finding
+  surfaced during verification (`focus` contains 2 rows of 16,266 with
+  an undocumented value `0`, affecting 2 of 8,524 patients) and was
+  fixed (recoded to NaN) without triggering a rerun of completed
+  grids, given its scale — see Sec 3.3.
 - `n_non_dr_diagnoses` concurrency caveat (Sec 3.4) — included per
-  instruction, caveat must travel with every use of the feature.
+  instruction, caveat must travel with every use of the feature. A
+  narrow with/without comparison (not a full grid rerun) is pending to
+  determine whether the primary analysis should exclude this feature,
+  with its inclusion demoted to a labelled sensitivity analysis if so
+  — see Sec 4 and `docs/audit/final_manuscript_correction_log.md` for
+  the outcome once run.
 - The patient-level table itself is not yet wired into a fold-
   generation / model-training pipeline — that is Phase 3.

@@ -79,6 +79,7 @@ def _synthetic_raw_df(n=20, seed=0):
             "patient_sex": rng.choice([1, 2], n),
             "diabetes": rng.choice(["Yes", "No", "yes ", " no"], n),
             "optic_disc": rng.choice(["1", "2", "bv"], n),
+            "focus": rng.choice([0, 1, 2], n),
             "camera": rng.choice(["Canon CR", "Other"], n),
             "comorbidities": rng.choice(["hypertension", "hypothyroidism", "none"], n),
             "patient_age": rng.choice([25.0, 50.0, np.nan], n),
@@ -133,6 +134,32 @@ def test_replicated_transform_n_non_dr_diagnoses_excludes_dr():
     expected = df[non_dr_cols].sum(axis=1)
     pd.testing.assert_series_equal(
         out["n_non_dr_diagnoses"], expected, check_names=False
+    )
+
+
+def test_replicated_transform_recodes_undocumented_focus_zero_to_nan():
+    """Regression test for a real finding during BRSET feature-
+    semantics verification (Part E of the independent-audit
+    correction, 2026-08-15): the raw data contains a `focus` value of
+    0 that the authoritative PhysioNet source does not document (only
+    1=normal/2=abnormal are described) -- 2 of 16,266 real rows. This
+    is NOT part of src/transform/transformer.py (the frozen legacy
+    reference this module otherwise pins against), so it is
+    intentionally NOT in PINNED_TRANSFORMER_SNIPPETS -- it is new,
+    documented behavior specific to the active builder, mirroring the
+    existing optic_disc=='bv' -> NaN treatment."""
+    module = _load_script_module()
+    df = _synthetic_raw_df(n=30)
+    df["focus"] = [1, 2] * 14 + [0, 0]  # deterministic: last 2 rows are the 0 case
+    zero_rows = df.index[df["focus"] == 0]
+    nonzero_rows = df.index[df["focus"] != 0]
+    out = module.apply_transformer_steps_1_2_3_6(df)
+    assert out.loc[zero_rows, "focus"].isna().all()
+    # untouched values (1 or 2) must survive unchanged
+    pd.testing.assert_series_equal(
+        out.loc[nonzero_rows, "focus"],
+        df.loc[nonzero_rows, "focus"].astype(out.loc[nonzero_rows, "focus"].dtype),
+        check_names=False,
     )
 
 

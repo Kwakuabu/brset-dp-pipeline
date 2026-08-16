@@ -49,45 +49,50 @@ features:
   vessels:
     min: 0.0
     max: 2.0
-    source: "Patient-level mean of a per-eye code observed to take values in {1,2} (raw BRSET encoding); [0,2] is the encompassing definitional range for a 1-4-eye mean, not a per-fold observed bound."
+    source: "Raw code VERIFIED 1=normal, 2=abnormal (PhysioNet BRSET v1.0.2 project page, Data Description, fetched 2026-08-15 -- see docs/methodology/patient_unit_definition.md Sec 3.3). Patient-level mean of a per-eye code taking values in {1,2}; [0,2] is the encompassing definitional range for a 1-4-eye mean, not a per-fold observed bound."
   macula:
     min: 0.0
     max: 2.0
-    source: "Same code family as vessels; see vessels."
+    source: "Same code family as vessels, same verified 1=normal/2=abnormal coding; see vessels."
   focus:
     min: 0.0
     max: 2.0
-    source: "Patient-level mean of a per-eye code observed to take values in {0,1,2}."
+    source: "Raw code VERIFIED 1=normal, 2=abnormal (same PhysioNet source as vessels). Patient-level mean of a per-eye code taking values in {1,2}."
   illumination:
     min: 0.0
     max: 2.0
-    source: "Same code family as vessels (source column Illuminaton); see vessels."
+    source: "Same code family as vessels (source column Illuminaton), same verified 1=normal/2=abnormal coding; see vessels."
   image_field:
     min: 0.0
     max: 2.0
-    source: "Same code family as vessels; see vessels."
+    source: "Same code family as vessels, same verified 1=normal/2=abnormal coding; see vessels."
   artifacts:
     min: 0.0
     max: 2.0
-    source: "Same code family as vessels; see vessels."
+    source: "Same code family as vessels, same verified 1=normal/2=abnormal coding; see vessels."
   optic_disc_int:
     min: 0.0
     max: 2.0
-    source: "Raw optic_disc is categorical with observed values {'1','2','bv'} ('bv' recoded to NaN); numeric range after coercion is {1,2}, same code family as vessels -- [0,2] used for consistency with sibling image-quality fields."
+    source: "Raw optic_disc VERIFIED 1=normal, 2=abnormal (same PhysioNet source). Raw column is categorical with observed values {'1','2','bv'} ('bv' recoded to NaN); numeric range after coercion is {1,2} -- [0,2] used for consistency with sibling image-quality fields."
 
   camera_binary:
     min: 0.0
     max: 1.0
     source: "Binary indicator by construction."
 
-limitation: >
+verification_note: >
   The image-quality/anatomical fields (vessels, macula, focus,
-  illumination, image_field, artifacts, optic_disc_int) share the same
-  open caveat as docs/methodology/patient_unit_definition.md Sec 3.3:
-  the semantic DIRECTION of the raw 1/2 codes (which value denotes
-  "adequate" vs "inadequate") is not independently verified against an
-  authoritative BRSET data dictionary in this repository. The bound
-  declared here is a structural range (values definitely fall within
-  it), which is independent of that open semantic question, but the
-  semantic question itself is unresolved and should be checked before
-  any real-data Track 1 result is presented as a clinical finding.
+  illumination, image_field, artifacts, optic_disc_int) were
+  previously flagged here as having an unverified semantic direction.
+  This has been resolved: the PhysioNet BRSET v1.0.2 project page's
+  own "Data Description" section (fetched 2026-08-15) states the
+  coding directly for every one of these seven fields -- "Enumerated
+  values: 1 for normal and 2 for abnormal" (anatomical parameters:
+  optic_disc, vessels, macula) and "enumerated values: 1 for normal
+  and 2 for abnormal" (quality parameters: focus, illumination,
+  image_field, artifacts). See
+  docs/methodology/patient_unit_definition.md Sec 3.3 for the full
+  verification record. The patient-level mean aggregation this
+  pipeline applies therefore produces a continuous score where higher
+  values indicate more of a patient's eligible eyes were graded
+  abnormal on that dimension.

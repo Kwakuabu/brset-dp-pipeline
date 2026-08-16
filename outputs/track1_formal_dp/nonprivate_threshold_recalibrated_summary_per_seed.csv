@@ -1,0 +1,13 @@
+architecture,model_seed,prediction_type,n_predictions,n_unique_patients,accuracy,sensitivity,specificity
+logistic,1001,default_0.5,42620,8524,0.9385,0.2183,0.9964
+logistic,1001,nested_calibrated,42620,8524,0.8041,0.8028,0.8042
+logistic,1002,default_0.5,42620,8524,0.9384,0.2129,0.9968
+logistic,1002,nested_calibrated,42620,8524,0.8254,0.7928,0.828
+logistic,1003,default_0.5,42620,8524,0.9382,0.2091,0.9968
+logistic,1003,nested_calibrated,42620,8524,0.8255,0.7767,0.8295
+mlp,1001,default_0.5,42620,8524,0.9393,0.2454,0.9952
+mlp,1001,nested_calibrated,42620,8524,0.8366,0.7436,0.844
+mlp,1002,default_0.5,42620,8524,0.94,0.2378,0.9965
+mlp,1002,nested_calibrated,42620,8524,0.8539,0.7087,0.8656
+mlp,1003,default_0.5,42620,8524,0.9386,0.2135,0.9969
+mlp,1003,nested_calibrated,42620,8524,0.8581,0.6775,0.8727
