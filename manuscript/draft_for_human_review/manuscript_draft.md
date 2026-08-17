@@ -44,10 +44,7 @@ is openly available; patient-level intermediate data and raw
 predictions are not distributed (git-ignored), consistent with the
 data use agreement.
 
-**Word count:** [TO BE COMPUTED at final draft — target 6,000–8,000
-words excluding references and supplementary material; see
-`manuscript_generation_manifest.json` for the automated count at
-generation time.]
+**Word count:** 6037 (main text, Sections 1-6: Introduction through Conclusion; excludes Title Page, Structured Abstract, Declarations, References, tables, figures, and Supplementary Material Index; computed by scripts/generate_manuscript_manifest.py directly from this file, not hand-counted)
 
 ---
 
@@ -528,6 +525,21 @@ comparator — the first like-for-like utility comparison conducted in
 this work. Achieved epsilon tracked every target epsilon within
 0.0065 (Table 2), read directly from Opacus's accountant.
 
+The Youden-calibrated threshold's sensitivity gain came at a
+specificity cost, visible directly in Table 2: specificity fell from
+0.996-1.000 at the fixed threshold to 0.754-0.861 under calibration,
+for DP and non-private models alike. This is an expected consequence
+of moving the operating point along the same ROC curve toward a
+higher-sensitivity region, not a change in the underlying model - the
+two threshold policies describe different, valid classification
+objectives rather than a difference in model quality. PR-AUC, which
+is more sensitive than ROC-AUC to performance in a low-prevalence
+setting, showed the same modest DP-associated degradation as ROC-AUC
+(0.432-0.436 vs. 0.479 for logistic regression; 0.451-0.453 vs. 0.526
+for MLP, DP vs. non-private respectively), consistent with DP-SGD's
+utility cost being concentrated in discrimination broadly rather than
+being an artifact specific to one threshold-independent metric.
+
 **Table 2. Track 1 utility.** Population: 8,524 BRSET patients, 25
 patient-level cross-validation folds, predictions pooled across 3
 independent noise seeds. Track 1 (formal DP-SGD) and its non-private
@@ -557,7 +569,7 @@ labelled).
 | MLP                 | eps=8       | 7.9936             | Fixed (0.5)        |     0.872 |    0.453 |   0.064 |         0     |         1     |
 | MLP                 | eps=8       | 7.9936             | Youden-calibrated  |     0.872 |    0.453 |   0.064 |         0.834 |         0.786 |
 
-![Figure 1](figures/fig1_track1_discrimination_vs_epsilon.png)
+![](figures/fig1_track1_discrimination_vs_epsilon.png)
 
 **Figure 1. Track 1 discrimination vs. epsilon.** Population: 8,524
 patients, pooled across 3 noise seeds. Track 1 (DP-SGD) and non-private
@@ -565,7 +577,7 @@ comparator, both architectures. Threshold-independent metrics
 (ROC-AUC, PR-AUC), not threshold-policy-specific. No error bars shown
 (point estimates from pooled predictions).
 
-![Figure 2](figures/fig2_fixed_vs_calibrated_sensitivity.png)
+![](figures/fig2_fixed_vs_calibrated_sensitivity.png)
 
 **Figure 2. Fixed vs. calibrated sensitivity.** Population: 8,524
 patients, pooled across 3 noise seeds. Track 1, both DP and
@@ -574,7 +586,7 @@ threshold policy. No error bars shown (point estimates from pooled
 predictions; per-seed variability is in Table 2's source data,
 `outputs/track1_formal_dp/threshold_recalibrated_summary.csv`).
 
-![Figure 3](figures/fig3_epsilon_accountant_fidelity.png)
+![](figures/fig3_epsilon_accountant_fidelity.png)
 
 **Figure 3. DP accountant fidelity.** Population: 8,524 patients, 25
 folds, 3 noise seeds (mean shown). Track 1 (DP-SGD) only — achieved
@@ -634,6 +646,16 @@ privacy configuration (best: Male, under-50, diabetic; worst: Male,
 60-plus, non-diabetic; Figure 5) — this pattern in the data predates
 and is independent of whether DP was applied.
 
+Every subgroup in the three-way intersectional scheme met the
+prespecified minimum-group-size stability rule in every configuration
+tested (12 of 12 stable groups, Table 4), so the large intersectional
+gap is not an artifact of unstable small-sample point estimates; the
+two-way and single-axis schemes were similarly stable throughout
+(Table 3, "Stable groups" columns). This distinguishes the
+intersectional finding from a case where a large apparent gap could
+be dismissed as noise contributed by a handful of patients in a thin
+subgroup.
+
 **Table 3. Primary corrected fairness comparison.** Population: 8,524
 patients, patient-level bootstrap (300 replicates), Youden-calibrated
 threshold, both DP and non-private, both architectures. Track 1.
@@ -656,14 +678,14 @@ prespecified three-way scheme (12 subgroups).
 | Logistic Regression | Sex x Age x Diabetes (12 groups) | 0.512 [0.415, 1.000]       | 0.522 (0.500-0.540)    | Male_<50_Diabetic                      | Male_60+_NonDiabetic                    |                   12 |
 | MLP                 | Sex x Age x Diabetes (12 groups) | 0.420 [0.323, 0.989]       | 0.490 (0.474-0.500)    | Male_<50_Diabetic                      | Male_60+_NonDiabetic                    |                   12 |
 
-![Figure 4](figures/fig4_corrected_fairness_gaps.png)
+![](figures/fig4_corrected_fairness_gaps.png)
 
 **Figure 4. Corrected fairness gaps.** Population: 8,524 patients.
 Track 1, Youden-calibrated threshold (both DP and non-private), both
 architectures, three primary axes. Error bars: bootstrap 95%
 confidence intervals, patient-level resampling (300 replicates).
 
-![Figure 5](figures/fig5_intersectional_heatmap_corrected.png)
+![](figures/fig5_intersectional_heatmap_corrected.png)
 
 **Figure 5. Intersectional subgroup sensitivity.** Population: 8,524
 patients, sex x age x diabetes scheme (12 subgroups). Track 1,
@@ -695,6 +717,20 @@ evaluated here, none of the four architectures retained
 discriminative ability distinguishable from chance for practical
 purposes.
 
+Brier scores (Table 5) were lowest for the two architectures with
+near-chance fixed-threshold sensitivity — random forest (0.074) and
+support vector machine (0.069) — and highest for logistic regression
+(0.247), whose fixed-threshold sensitivity was also among the lowest.
+A low Brier score alongside near-zero or near-one fixed-threshold
+sensitivity is consistent with predicted probabilities clustered near
+a single value rather than genuine confidence calibration at this
+class balance, and should not be read as evidence of good calibration
+independent of the sensitivity/specificity pattern it accompanies.
+PR-AUC across all four architectures (0.071-0.123) was low in
+absolute terms, consistent with near-chance ROC-AUC at this cohort's
+7.45% prevalence, where a completely non-informative classifier's
+expected PR-AUC approaches the outcome prevalence itself.
+
 **Table 5. Track 2 discrimination and calibration summary.**
 Population: 8,524 patients, 25 folds, 5 replicates per configuration,
 averaged across both perturbation mechanisms and all 15 epsilon
@@ -708,7 +744,7 @@ threshold, all four architectures.
 | RandomForest       |          0.517 |         0.083 |        0.074 |                       0     |                       1     |               0.5   |
 | SVM                |          0.495 |         0.079 |        0.069 |                       0.791 |                       0.221 |               0.506 |
 
-![Figure 6](figures/fig6_track2_discrimination_vs_threshold.png)
+![](figures/fig6_track2_discrimination_vs_threshold.png)
 
 **Figure 6. Track 2 discrimination vs. fixed-threshold classification.**
 Population: 8,524 patients, averaged across both mechanisms and the
@@ -768,6 +804,17 @@ possible causes of the calibration shift observed; it only
 establishes that ranking ability was retained where classification
 performance appeared to collapse.
 
+This trade-off has a practical implication for how DP-utility studies
+should be designed: reporting only a threshold-independent metric
+(ROC-AUC) or only fixed-threshold sensitivity each give an incomplete
+picture on their own, and neither alone establishes whether an
+apparent utility cost is a calibration artifact or a genuine
+discrimination loss. PR-AUC, which is more sensitive than ROC-AUC to
+performance changes in a low-prevalence setting, is a useful
+complementary threshold-independent metric for exactly this reason
+(Sec 3.2, 3.4) and is reported alongside ROC-AUC throughout this study
+for that reason, not merely for completeness.
+
 ## 4.3 Fairness under like-for-like threshold policies
 
 Under the like-for-like calibrated-threshold analysis, the estimated
@@ -814,6 +861,20 @@ regardless of privacy configuration — evidence that this particular
 disparity is a property of the underlying data and task, not an
 artifact introduced or removed by differential privacy.
 
+Why the age-band gap specifically showed a statistically robust
+pattern under both conditions, while the sex and diabetes-status gaps
+did not, is not established by this study's design, which was not
+built to test a specific mechanistic hypothesis for any one axis.
+Plausible, non-exclusive candidate explanations - none tested directly
+here - include differing subgroup sample sizes across the three axes,
+differing baseline outcome prevalence by age band specifically, and
+age-related differences in the structured features available to the
+model (e.g. comorbidity counts, which are age-correlated).
+Distinguishing among these would require a dedicated analysis (e.g.
+subgroup-stratified prevalence and feature-distribution reporting)
+that this study does not undertake, and is listed as a future
+validation need (Sec 4.8).
+
 ## 4.4 Track 1 and Track 2 are not privacy-commensurable
 
 Track 1's DP-SGD mechanism carries a formal, patient-level
@@ -826,6 +887,14 @@ of privacy strength, and should not be read as evidence about which
 mechanism is "more private."
 
 ## 4.5 Comparison with prior work
+
+A direct quantitative comparison with prior work requires matching, at
+minimum, the dataset modality (structured metadata vs. fundus image
+pixels), the DP mechanism and its accounting method, and the outcome
+prevalence, since utility cost and fairness effects are not
+necessarily transferable across these dimensions. The comparisons
+below are offered subject to that caveat, once the human author
+supplies and verifies real sources (`citation_checklist.md`).
 
 [CITATION NEEDED: prior work reporting DP-SGD utility cost on
 clinical or health-adjacent tabular/structured data, for comparison
@@ -848,6 +917,24 @@ this study does not implement (Sec 2.5, 2.7), external validation
 (Sec 4.7), and a clinically justified — not merely data-driven —
 threshold-selection criterion.
 
+A complete privacy accounting for an eventual model-release decision
+would need to compose, under a single formal framework, at least three
+distinct privacy costs currently accounted for separately or not at
+all in this study: the training mechanism's own epsilon (Sec 2.5,
+fully accounted for here via Opacus's RDP accountant); the
+threshold-selection step's privacy cost, since the calibrated
+threshold is itself a statistic computed from private inner-validation
+data and is not covered by the training mechanism's reported epsilon
+(Sec 2.7); and any privacy cost incurred by the architecture- and
+epsilon-selection process itself, since choosing among several trained
+configurations based on their evaluation performance is a
+data-dependent decision that reporting a full grid across
+architectures and epsilons does not, by itself, formally account for.
+None of these three costs is compared against, or offset by, the
+others in this study; each would need its own accounting term in a
+composed release-privacy budget, and none should be assumed small
+merely because it is not evaluated here.
+
 ## 4.7 Limits of a single dataset and structured-metadata task
 
 This study evaluates one dataset (BRSET, a single-institution,
@@ -864,8 +951,16 @@ Extending the fairness evaluation to Track 2's four architectures
 from outside this single institution and consent cohort; formal
 accounting for the threshold-selection step's own privacy cost before
 any calibrated threshold from this study informs an actual release
-decision; and replication with additional DP-SGD noise seeds beyond
-the three evaluated here.
+decision; replication with additional DP-SGD noise seeds beyond the
+three evaluated here; a sensitivity analysis of the nested
+threshold-calibration procedure's own hyperparameters (the 80/20
+inner-split fraction and inner-split random seed used identically
+across every fold and configuration in this study but not swept);
+and, once a clinically justified
+target sensitivity is supplied and approved by a human author,
+reporting results under the already-implemented sensitivity-target
+threshold policy (Sec 2.7) alongside the Youden-calibrated primary
+analysis.
 
 ---
 
@@ -919,6 +1014,21 @@ testing for the fairness gap statistic.
   point estimates carry correspondingly wider uncertainty; a
   prespecified minimum-group-size rule identifies which estimates are
   considered stable.
+- The nested threshold-calibration procedure's inner-train/inner-
+  validation split fraction (80/20) and inner-split random seed were
+  held fixed at one value for every fold and configuration in this
+  study, not swept; sensitivity of the calibrated threshold, and of
+  downstream fairness gaps, to this choice is not evaluated.
+- Patient-level bootstrap confidence intervals used 300 replicates;
+  for the smallest intersectional subgroups this yields fewer
+  distinct effective resamples than for the full cohort, which widens
+  rather than narrows the reported intervals, but very small
+  subgroups' interval precision should still be read cautiously.
+- Youden's J was the only threshold-selection criterion used for the
+  primary analysis; it is a discrimination-maximizing, not a
+  clinically cost-weighted, criterion (Sec 2.7), and a clinically
+  justified threshold could select a materially different operating
+  point and therefore different fairness gap magnitudes.
 - [ADDITIONAL CALIBRATION LIMITATION, IF ANY, TO BE ADDED once Sec
   3.3's fairness calibration metrics are reviewed by the human
   author.]
@@ -1008,10 +1118,10 @@ references, in the target journal's required citation style.]*
 
 # 9. Supplementary Material Index
 
-See `supplementary_index.md` (to be generated alongside the
-supplementary tables) for the full list of supplementary files and
-what each contains — full epsilon grids, per-seed and per-fold
-summaries, complete subgroup tables, full statistical test families,
-and threshold distributions, none of which appear in the main
+See `supplementary_index.md` and `supplementary_tables.xlsx` for the
+full list of supplementary files and what each contains — full
+epsilon grids, per-seed and per-fold summaries, complete subgroup
+tables, full statistical test families, and threshold distributions,
+none of which appear in the main
 tables/figures above per the length and table-count constraints for
 this draft.
