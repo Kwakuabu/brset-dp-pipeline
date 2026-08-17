@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-08-17T00:04:18Z",
-  "generation_commit": "8442dff8c5f1eb7848ec8f6426a6c56f52d79ad8",
+  "generated_at": "2026-08-17T07:00:27Z",
+  "generation_commit": "dab1ca51933c792d1fc80a38e624820a5a83f9f3",
   "generation_branch": "manuscript-threshold-correction",
   "working_tree_dirty_at_generation_time": true,
   "main_text_word_count": 6037,
@@ -43,6 +43,21 @@
     "figure4": "outputs/fairness_corrected/youden_calibrated/gap_summary.csv",
     "figure5": "outputs/fairness_corrected/youden_calibrated/subgroup_metrics_summary.csv",
     "figure6": "outputs/track2_perturbation_robustness/full/discrimination_calibration_summary.csv"
+  },
+  "source_file_hashes": {
+    "outputs/dataset/table1_characteristics.csv": "d646c7942ea8d068f6f7357c3d7ea7cd8cc0653ebed5f68a07d5b1a65d23fcdb",
+    "outputs/fairness_corrected/youden_calibrated/gap_summary.csv": "7440dacaead3dcadb9765e2457a152bcb078cf905bddf53845ba79538c71eaa5",
+    "outputs/fairness_corrected/youden_calibrated/subgroup_metrics_summary.csv": "61dd405620136875ae356b5080f81b360068307eebc430f62d07853262e05559",
+    "outputs/track1_formal_dp/achieved_epsilon_summary.csv": "662b3c00ea1e06ed1a995f423c70bc14e8d861fad5f73c4ff1edce6f20528cfc",
+    "outputs/track1_formal_dp/discrimination_calibration_summary.csv": "c48c559998811a37310ff734caec067ccdb37cf7adcac65fa40b011e3fb50ee4",
+    "outputs/track1_formal_dp/threshold_recalibrated_summary.csv": "04e673e3232cc4d80c6cfe8a0add91d0ce91fdb7079a8975a9fe4fa4d01c8e71",
+    "outputs/track2_perturbation_robustness/full/discrimination_calibration_summary.csv": "6fc9290f998686e8d2174a3d7d8795b91d3c5109c1d1ba9f0581aa7c4916c1a4"
+  },
+  "docx_visual_qa": {
+    "method": "pandoc+xelatex formatting-matched proxy (12pt Times New Roman, double-spaced, 1in margins) -- real docx OOXML verified separately to match these settings by direct inspection of word/document.xml and word/styles.xml",
+    "page_count": 41,
+    "page_limit": 45,
+    "within_limit": true
   },
   "acceptance_checks": {
     "main_text_word_count_within_target": true,

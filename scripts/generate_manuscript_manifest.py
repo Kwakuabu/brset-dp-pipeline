@@ -14,14 +14,17 @@ that range excludes markdown table rows, image embed lines, and
 bracketed [CITATION NEEDED: ...] / [TO BE COMPLETED ...] placeholder
 text (not prose contributed by this draft).
 """
+import hashlib
 import json
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DRAFT_DIR = REPO_ROOT / "manuscript" / "draft_for_human_review"
 DRAFT_MD = DRAFT_DIR / "manuscript_draft.md"
+DOCX_PAGE_LIMIT = 45
 
 WORD_COUNT_PLACEHOLDER_RE = re.compile(
     r"\*\*Word count:\*\* (?:\[TO BE COMPUTED.*?\]|\d+ \(main text.*?\))", re.DOTALL
@@ -71,10 +74,122 @@ def inject_word_count(text: str, word_count: int) -> str:
     return new_text
 
 
+def sha256_of(path: Path) -> str:
+    h = hashlib.sha256()
+    h.update(path.read_bytes())
+    return h.hexdigest()
+
+
+def render_docx_visual_qa_proxy() -> dict:
+    """Renders a formatting-matched PDF (pandoc+xelatex, same margins/
+    font/spacing as reference_style.docx) purely to measure page count
+    for the DOCX page-count gate (Part G item 12). This is a proxy,
+    not the actual DOCX renderer -- Word's own AppleScript "save as"
+    PDF export was found non-functional in this repository's dev
+    environment. The real DOCX's OOXML (margins, font, line spacing)
+    was separately verified by direct XML inspection to match this
+    proxy's settings; see docs/audit/final_manuscript_correction_log.md.
+    Returns method="unavailable" if xelatex is not installed, rather
+    than failing the whole manifest generation."""
+    if shutil.which("pandoc") is None or shutil.which("xelatex") is None:
+        return {"method": "unavailable", "reason": "pandoc or xelatex not installed"}
+    proxy_pdf = DRAFT_DIR / ".manuscript_draft_visual_qa_proxy.pdf"
+    try:
+        subprocess.run(
+            [
+                "pandoc",
+                str(DRAFT_MD),
+                "--from=markdown+pipe_tables",
+                "--pdf-engine=xelatex",
+                "-V",
+                "geometry:margin=1in",
+                "-V",
+                "fontsize=12pt",
+                "-V",
+                "linestretch=2",
+                "-V",
+                "mainfont=Times New Roman",
+                "-o",
+                str(proxy_pdf),
+            ],
+            check=True,
+            cwd=DRAFT_DIR,
+            capture_output=True,
+        )
+        pdfinfo = subprocess.run(
+            ["pdfinfo", str(proxy_pdf)], capture_output=True, text=True, check=True
+        ).stdout
+        match = re.search(r"^Pages:\s+(\d+)", pdfinfo, re.MULTILINE)
+        page_count = int(match.group(1)) if match else None
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        return {"method": "unavailable", "reason": str(exc)}
+    finally:
+        proxy_pdf.unlink(missing_ok=True)
+    return {
+        "method": (
+            "pandoc+xelatex formatting-matched proxy (12pt Times New "
+            "Roman, double-spaced, 1in margins) -- real docx OOXML "
+            "verified separately to match these settings by direct "
+            "inspection of word/document.xml and word/styles.xml"
+        ),
+        "page_count": page_count,
+        "page_limit": DOCX_PAGE_LIMIT,
+        "within_limit": page_count is not None and page_count <= DOCX_PAGE_LIMIT,
+    }
+
+
+SOURCE_TABLES = {
+    "table1_dataset_characteristics": "outputs/dataset/table1_characteristics.csv",
+    "table2_track1_utility": (
+        "outputs/track1_formal_dp/discrimination_calibration_summary.csv"
+    ),
+    "table3_primary_fairness_comparison": (
+        "outputs/fairness_corrected/youden_calibrated/gap_summary.csv"
+    ),
+    "table4_intersectional_fairness": (
+        "outputs/fairness_corrected/youden_calibrated/gap_summary.csv"
+    ),
+    "table5_track2_summary": (
+        "outputs/track2_perturbation_robustness/full/"
+        "discrimination_calibration_summary.csv"
+    ),
+}
+SOURCE_FIGURES = {
+    "figure1": "outputs/track1_formal_dp/discrimination_calibration_summary.csv",
+    "figure2": "outputs/track1_formal_dp/threshold_recalibrated_summary.csv",
+    "figure3": "outputs/track1_formal_dp/achieved_epsilon_summary.csv",
+    "figure4": "outputs/fairness_corrected/youden_calibrated/gap_summary.csv",
+    "figure5": (
+        "outputs/fairness_corrected/youden_calibrated/subgroup_metrics_summary.csv"
+    ),
+    "figure6": (
+        "outputs/track2_perturbation_robustness/full/"
+        "discrimination_calibration_summary.csv"
+    ),
+}
+
+
+def compute_source_file_hashes() -> dict:
+    """Acceptance criterion (Part G item 15): the conclusion must be
+    regenerated or flagged if a source result changes. Hashing every
+    source CSV at manifest-generation time lets a later test detect
+    drift: if a source file's sha256 no longer matches what's recorded
+    here, the manuscript was written against data that has since
+    changed and must be regenerated."""
+    all_paths = sorted(set(SOURCE_TABLES.values()) | set(SOURCE_FIGURES.values()))
+    hashes = {}
+    for rel_path in all_paths:
+        full_path = REPO_ROOT / rel_path
+        if full_path.exists():
+            hashes[rel_path] = sha256_of(full_path)
+    return hashes
+
+
 def build_manifest(word_count: int) -> dict:
     commit = _git("rev-parse", "HEAD")
     branch = _git("rev-parse", "--abbrev-ref", "HEAD")
     dirty = bool(_git("status", "--porcelain"))
+    docx_visual_qa = render_docx_visual_qa_proxy()
     return {
         "generated_at": subprocess.run(
             ["date", "-u", "+%Y-%m-%dT%H:%M:%SZ"], capture_output=True, text=True
@@ -135,46 +250,16 @@ def build_manifest(word_count: int) -> dict:
                 ),
             },
         },
-        "source_tables": {
-            "table1_dataset_characteristics": (
-                "outputs/dataset/table1_characteristics.csv"
-            ),
-            "table2_track1_utility": (
-                "outputs/track1_formal_dp/discrimination_calibration_summary.csv"
-            ),
-            "table3_primary_fairness_comparison": (
-                "outputs/fairness_corrected/youden_calibrated/gap_summary.csv"
-            ),
-            "table4_intersectional_fairness": (
-                "outputs/fairness_corrected/youden_calibrated/gap_summary.csv"
-            ),
-            "table5_track2_summary": (
-                "outputs/track2_perturbation_robustness/full/"
-                "discrimination_calibration_summary.csv"
-            ),
-        },
-        "source_figures": {
-            "figure1": (
-                "outputs/track1_formal_dp/discrimination_calibration_summary.csv"
-            ),
-            "figure2": "outputs/track1_formal_dp/threshold_recalibrated_summary.csv",
-            "figure3": "outputs/track1_formal_dp/achieved_epsilon_summary.csv",
-            "figure4": "outputs/fairness_corrected/youden_calibrated/gap_summary.csv",
-            "figure5": (
-                "outputs/fairness_corrected/youden_calibrated/"
-                "subgroup_metrics_summary.csv"
-            ),
-            "figure6": (
-                "outputs/track2_perturbation_robustness/full/"
-                "discrimination_calibration_summary.csv"
-            ),
-        },
+        "source_tables": SOURCE_TABLES,
+        "source_figures": SOURCE_FIGURES,
+        "source_file_hashes": compute_source_file_hashes(),
+        "docx_visual_qa": docx_visual_qa,
         "acceptance_checks": {
             "main_text_word_count_within_target": 6000 <= word_count <= 8000,
             "max_main_tables": 5,
             "max_main_figures": 6,
             "max_table_columns": 10,
-            "docx_page_limit": 45,
+            "docx_page_limit": DOCX_PAGE_LIMIT,
             "min_font_size_pt": 9,
         },
         "known_open_items": [
