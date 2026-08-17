@@ -1,5 +1,21 @@
 # Final Validation Report
 
+**Update (2026-08-16/17):** an independent audit found the fairness
+comparison described below (Sec 6 and elsewhere) confounded by
+threshold policy — non-private Track 1 models were only ever evaluated
+at the default 0.5 threshold while DP models were also
+nested-threshold-calibrated. This was corrected on branch
+`manuscript-threshold-correction`; the corrected fairness numbers,
+threshold-policy methodology, and the reversed sex-gap finding are in
+`docs/audit/final_manuscript_correction_log.md` (Part B and the Part H
+final report), and the submission-track manuscript is now
+`manuscript/draft_for_human_review/manuscript_draft.md`, not
+`manuscript/v2/manuscript_v2.md`. Everything below this notice
+describes the pre-correction state and remains accurate for the parts
+of the methodology the correction did not touch (formal-DP mechanism,
+leakage controls, evaluation design, Track 1/Track 2 base grids) — it
+is retained unchanged for provenance rather than rewritten in place.
+
 **All prespecified primary-analysis scope is now complete on both
 privacy tracks.** This report validates Phases 1–7 (methodology
 design, implementation, synthetic-data testing) plus a three-part
